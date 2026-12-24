@@ -25,15 +25,15 @@ Running list. Requests land here as they come up and get ticked off when they sh
 - [x] Less symmetry ("the maps are still a bit too symmetrical"): uneven vault spacing; props scattered per seed (classic cover + scrap walls, pits, bumpers, uneven keep gates, an off-centre turnstile); a clear lane in front of every vault mouth. Live on the VM from gen 14,210
 
 ## Vaults, round 2
-- [ ] "the bases are tiny so they get filled, and then dead cars respawn inside the base forced to push out their own collectibles": respawn outside the vault (in the arena, in front of the mouth), and give the room more space for loot
+- [x] "the bases are tiny so they get filled, and then dead cars respawn inside the base forced to push out their own collectibles": cars now respawn in the arena in front of their vault mouth (first free spot down the road home), and ROOM_R 4.5 -> 5.5. Same crews, 400 matches: own goals 1.72 -> 0.67 per match before any retraining. Live on the VM from gen 20,215
 
 ## Repo + hype clip
 - [x] .gitignore (runs, data, target, .venv, pycache)
-- [ ] First commits (waiting on a yes)
+- [x] First commit, pushed to Car-Bumping-Reinforcement-Learning (public) as the new master; the old PPO code is on `legacy` + tag `pre-bump`
 - [x] Very short README with the clip (media/bump.gif inline, media/bump.mp4)
 - [x] Clip v1 (gen 14,415): `heist scan` over 4,000 matches on the VM; seed 383 (sinkholes, 4 crews) for the opening, seed 2524 (fortress) for the buzzer robbery. Filmed with tools/clip/film.mjs (virtual clock, scripted camera, slow-mo, captions); plans, brains, scan and the 1080p60 master in runs/clip/. ffmpeg: concat A+B+C, 0.5 s crossfade into end.png, mp4 crf 17, then 1280x720@30 for the repo and a 640px 12 fps 128-colour GIF
-- [ ] Ask before pushing / creating a GitHub repo (existing Car-Bumping-RL or a new one)
-- [ ] Maybe: ship the champion brains in web/ so a fresh clone (or GitHub Pages) shows evolved crews, not scripted bots
+- [x] Champion crews frozen in web/champions/heist.json (`make champions`); the page falls back to them with no server, so plain static hosting works
+- [ ] Maybe: GitHub Pages, for a playable link in the README
 - [ ] Maybe: a new clip every so often as the crews learn new tricks (audio: none yet)
 
 ## Housekeeping

@@ -185,7 +185,7 @@ function start(mode, opts = {}) {
     arenaMin: Math.max(4.6, world.arenaR0 * 0.22),
     alive: world.alive, over: false, overT: 0, winner: -1,
     playerDead: false, place: 0,
-    heist, viewR: heist ? HEIST.ARENA_R + 10 : undefined,
+    heist, viewR: heist ? HEIST.ARENA_R + 12.5 : undefined,
   };
   if (g.from === 'evo' && mode !== 'play') evo.show();
   renderer.insetRight = g.from === 'evo' && mode !== 'play' ? evo.width() : 0;
@@ -274,7 +274,7 @@ function onEvents(ev) {
           if (a === g.player) {
             g.playerDead = true;
             renderer.screenFlash(RED, 0.8);
-            renderer.showBanner(pit ? 'SUNK' : 'WRECKED', `${b >= 0 ? `${pit ? 'shoved in' : ''} by ${carName(g, b)} · ` : ''}back in your vault in a moment`, RED, 1.8);
+            renderer.showBanner(pit ? 'SUNK' : 'WRECKED', `${b >= 0 ? `${pit ? 'shoved in' : ''} by ${carName(g, b)} · ` : ''}back at your vault in a moment`, RED, 1.8);
           } else if (b === g.player && g.player >= 0) {
             renderer.screenFlash(YELLOW, 0.3);
             sfx.score();

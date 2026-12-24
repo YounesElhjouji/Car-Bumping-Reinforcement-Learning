@@ -498,7 +498,7 @@ export class Renderer {
     this.ring(x, y, 0.2, 4.5, 0.4, v.rgb, 0.22);
     this.popup(x, y - 1.6, 'KO', mix(v.rgb, WHITE, 0.25), 34, 1.2, 46);
 
-    // HEIST: the car is back in its vault in a few seconds, so it just blows apart.
+    // HEIST: the car is back at its vault in a few seconds, so it just blows apart.
     if (g.heist) {
       this.pushFeed(g, killer >= 0 ? killer : -1, victim);
       return;
@@ -538,7 +538,7 @@ export class Renderer {
     this.pushFeed(g, killer >= 0 ? killer : -1, victim);
   }
 
-  /** HEIST: a knocked-out car is back in its vault, repaired. */
+  /** HEIST: a knocked-out car is back at its vault, repaired. */
   fxRespawn(g, i, x, y) {
     const v = this.V[i];
     v.sprite.repair();

@@ -34,7 +34,7 @@ struct Beat {
 }
 
 /// Play one match (as the browser would) and note its beats.
-fn play(seed: u64, crews: usize, line: &[usize], brains: &[Vec<f32>], map: i32, per: usize) -> (World, Vec<Beat>) {
+fn play(seed: u64, crews: usize, line: &[usize], brains: &[Vec<f32>], map: i32, per: usize) -> (World, Vec<Beat>, u32) {
     let mut w = World::new_heist_on(seed, crews, per, false, map);
     w.render_enabled = false;
     for i in 0..w.cars.len() {
@@ -42,6 +42,8 @@ fn play(seed: u64, crews: usize, line: &[usize], brains: &[Vec<f32>], map: i32, 
     }
     let mut beats = Vec::new();
     let mut leader = -1i32;
+    // Own goals: a crew's car knocks loot out of its own vault.
+    let mut own_out = 0u32;
     while !w.round_over {
         w.step();
         let t = w.time;
@@ -49,6 +51,9 @@ fn play(seed: u64, crews: usize, line: &[usize], brains: &[Vec<f32>], map: i32, 
         for e in &w.events {
             let v = e.damage;
             let c = crew_of(e.a);
+            if e.kind == EventKind::Steal && v > 0.0 && c == e.b {
+                own_out += 1;
+            }
             let (pts, what): (f32, &'static str) = match e.kind {
                 EventKind::Steal if v > 0.0 && c >= 0 && c != e.b => (3.0 + 2.0 * v, if v >= 5.0 { "core heist" } else { "steal" }),
                 EventKind::Steal if v < 0.0 && c == e.b => (4.0, "hex thrown out"),
@@ -80,7 +85,7 @@ fn play(seed: u64, crews: usize, line: &[usize], brains: &[Vec<f32>], map: i32, 
             leader = tops[0] as i32;
         }
     }
-    (w, beats)
+    (w, beats, own_out)
 }
 
 /// The best `len`-second stretch of beats not overlapping `taken`: (start, points, busiest car, what happened).
@@ -243,7 +248,7 @@ fn main() {
                         let mut seed = from + th;
                         while seed < from + n {
                             let (crews, line) = lineup(seed, four);
-                            let (w, beats) = play(seed, crews, &line, brains, map, per);
+                            let (w, beats, own_out) = play(seed, crews, &line, brains, map, per);
                             let h = w.heist.as_ref().unwrap();
                             let total: f32 = beats.iter().map(|b| b.pts).sum();
                             let mut taken = Vec::new();
@@ -256,7 +261,7 @@ fn main() {
                             }
                             let scores: Vec<i32> = h.vaults.iter().map(|v| v.score).collect();
                             let line_s = format!(
-                                "{{\"seed\":{seed},\"crews\":{crews},\"map\":{},\"mapname\":\"{}\",\"lineup\":{line:?},\"scores\":{scores:?},\"winner\":{},\"total\":{total:.1},\"windows\":[{}]}}",
+                                "{{\"seed\":{seed},\"crews\":{crews},\"map\":{},\"mapname\":\"{}\",\"lineup\":{line:?},\"scores\":{scores:?},\"winner\":{},\"total\":{total:.1},\"own_out\":{own_out},\"windows\":[{}]}}",
                                 h.map,
                                 heist::MAPS[h.map as usize],
                                 h.winner,
@@ -280,7 +285,7 @@ fn main() {
             let seed: u64 = pos.first().map(|s| s.parse().unwrap()).unwrap_or(1);
             let four: f32 = kv.get("four").map(|s| s.parse().unwrap()).unwrap_or(0.3);
             let (crews, line) = lineup(seed, four);
-            let (w, beats) = play(seed, crews, &line, &brains, map, per);
+            let (w, beats, _) = play(seed, crews, &line, &brains, map, per);
             let h = w.heist.as_ref().unwrap();
             println!("seed {seed} crews {crews} map {} lineup {line:?} scores {:?} winner {}", heist::MAPS[h.map as usize], h.vaults.iter().map(|v| v.score).collect::<Vec<_>>(), h.winner);
             for b in &beats {

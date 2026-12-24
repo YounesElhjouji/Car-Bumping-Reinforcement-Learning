@@ -37,7 +37,7 @@ pub const TIME: f32 = 60.0;
 pub const WIDTH: f32 = 9.0;
 pub const MOUTH: f32 = 5.0;
 pub const FUNNEL: f32 = 1.6;
-pub const ROOM_R: f32 = 4.5;
+pub const ROOM_R: f32 = 5.5;
 pub const WALL_R: f32 = 0.45;
 pub const RESPAWN: f32 = 4.0;
 /// A new gem appears near the centre this often (up to MAX_LOOT pieces).
@@ -282,11 +282,21 @@ fn scatter(sc: &mut Rng, placed: &mut Vec<(V2, f32)>, lanes: &[(V2, V2)], r: f32
 
 impl Heist {
     /// Where car `slot` (0.. within its crew) of crew `k` comes back to life: inside its vault, facing out.
-    pub fn respawn_spot(&self, k: usize, slot: usize) -> (V2, f32) {
+    pub fn respawn_spot(&self, k: usize, slot: usize, cars: &[Car]) -> (V2, f32) {
+        // Back in the arena in front of the crew's own vault, facing the middle: never inside
+        // the room (that's where the loot is). The first free spot down the road home (kept
+        // clear of props) wins.
         let v = &self.vaults[k];
-        let gap = if self.per > 1 { (5.0 / (self.per as f32 - 1.0)).min(2.4) } else { 0.0 };
+        let gap = if self.per > 1 { (4.8 / (self.per as f32 - 1.0)).min(2.4) } else { 0.0 };
         let t = (slot as f32 - (self.per as f32 - 1.0) * 0.5) * gap;
-        (v.inner + v.v * t, wrap_angle(v.angle + PI))
+        let at = |d: f32| v.u * (ARENA_R - d) + v.v * t;
+        for d in [4.0f32, 6.5, 9.0, 11.5] {
+            let p = at(d);
+            if cars.iter().all(|c| !c.alive || (c.pos - p).len() > 2.8) && self.loot.iter().all(|l| (l.pos - p).len() > l.r + 1.8) {
+                return (p, wrap_angle(v.angle + PI));
+            }
+        }
+        (at(4.0), wrap_angle(v.angle + PI))
     }
 
     pub fn write_buffers(&self, loot: &mut Vec<f32>, vaults: &mut Vec<f32>, hazards: &mut Vec<f32>) {
@@ -647,7 +657,7 @@ impl World {
                 h.respawn[i] -= DT;
                 if h.respawn[i] <= 0.0 {
                     h.respawn[i] = 0.0;
-                    let (pos, angle) = h.respawn_spot(self.cars[i].crew as usize, i % h.per);
+                    let (pos, angle) = h.respawn_spot(self.cars[i].crew as usize, i % h.per, &self.cars);
                     let c = &mut self.cars[i];
                     c.pos = pos;
                     c.angle = angle;
@@ -845,7 +855,7 @@ impl World {
         h.recount(&mut self.events, &mut self.cars, false);
         h.sample(&self.cars);
 
-        // Knockouts (wrecked, or down a sinkhole): out for RESPAWN seconds, then back in the vault.
+        // Knockouts (wrecked, or down a sinkhole): out for RESPAWN seconds, then back in front of the vault.
         for i in 0..n {
             if !self.cars[i].alive || (self.cars[i].hp > 0.0 && !fell[i]) {
                 continue;
