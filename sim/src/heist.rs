@@ -40,6 +40,11 @@ pub const FUNNEL: f32 = 1.6;
 pub const ROOM_R: f32 = 5.5;
 pub const WALL_R: f32 = 0.45;
 pub const RESPAWN: f32 = 4.0;
+/// A spent blast comes back this long after it was used (one at a time).
+pub const BLAST_RECHARGE: f32 = 15.0;
+/// Blasting takes everything the car has: the engine cuts out for this long (so a blast at
+/// nothing costs you the race).
+pub const BLAST_STALL: f32 = 0.7;
 /// A new gem appears near the centre this often (up to MAX_LOOT pieces).
 pub const SPAWN_EVERY: f32 = 8.0;
 pub const MAX_LOOT: usize = 14;
@@ -224,6 +229,8 @@ pub struct Heist {
     pub loot: Vec<Loot>,
     /// Seconds until each knocked-out car returns (0 while alive).
     pub respawn: Vec<f32>,
+    /// Seconds until a spent blast is back (0: not recharging).
+    pub recharge: Vec<f32>,
     pub next_spawn: f32,
     pub stats: Vec<CrewStats>,
     pub winner: i32,
@@ -558,6 +565,7 @@ impl World {
             vaults,
             loot,
             respawn: vec![0.0; n],
+            recharge: vec![0.0; n],
             next_spawn: SPAWN_EVERY,
             stats: vec![CrewStats::default(); crews],
             winner: -1,
@@ -651,6 +659,14 @@ impl World {
         {
             let h = self.heist.as_mut().unwrap();
             for i in 0..n {
+                // A spent blast recharges.
+                if self.cars[i].alive && self.cars[i].blasts == 0 && h.recharge[i] > 0.0 {
+                    h.recharge[i] -= DT;
+                    if h.recharge[i] <= 0.0 {
+                        h.recharge[i] = 0.0;
+                        self.cars[i].blasts = 1;
+                    }
+                }
                 if self.cars[i].alive || h.respawn[i] <= 0.0 {
                     continue;
                 }
@@ -673,6 +689,7 @@ impl World {
                     c.last_hit_by = -1;
                     c.last_touch = -1;
                     c.blasts = 1;
+                    h.recharge[i] = 0.0;
                     self.events.push(Event { kind: EventKind::Respawn, a: i as i32, b: -1, pos, normal: angle, closing: 0.0, damage: 0.0 });
                 }
             }
@@ -740,6 +757,8 @@ impl World {
             if c.alive && c.input.blast && c.blasts > 0 && c.blast_cd <= 0.0 && c.stun <= 0.0 {
                 let (pos, crew) = (c.pos, c.crew);
                 self.blast(i);
+                self.cars[i].stun = self.cars[i].stun.max(BLAST_STALL);
+                h.recharge[i] = BLAST_RECHARGE;
                 h.stats[crew as usize].blasts += 1;
                 // The blast shoves loot too (heavy loot less).
                 for l in &mut h.loot {

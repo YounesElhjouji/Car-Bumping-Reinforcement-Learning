@@ -27,6 +27,10 @@ Running list. Requests land here as they come up and get ticked off when they sh
 ## Vaults, round 2
 - [x] "the bases are tiny so they get filled, and then dead cars respawn inside the base forced to push out their own collectibles": cars now respawn in the arena in front of their vault mouth (first free spot down the road home), and ROOM_R 4.5 -> 5.5. Same crews, 400 matches: own goals 1.72 -> 0.67 per match before any retraining. Live on the VM from gen 20,215
 
+## Blasts
+- [x] "everyone blasts at the very start and never again": the crews had the blast button held down (74% blasted in the first second; every later blast came straight after a respawn). Now a blast recharges 15 s after use and stalls the blaster 0.7 s (HEIST only). Live from gen 20,315
+- [ ] Watch: do they learn to hold it (kickoff blasts should fade; Jackals already blast ~1/match vs ~13 for the rest)?
+
 ## Repo + hype clip
 - [x] .gitignore (runs, data, target, .venv, pycache)
 - [x] First commit, pushed to Car-Bumping-Reinforcement-Learning (public) as the new master; the old PPO code is on `legacy` + tag `pre-bump`
