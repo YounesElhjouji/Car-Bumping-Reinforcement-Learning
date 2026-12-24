@@ -1,0 +1,40 @@
+# TODO
+
+Running list. Requests land here as they come up and get ticked off when they ship.
+
+## HEIST remix (keep the trained crews, spice up the game)
+- [x] Map pool, picked per match: Classic vaults, Turnstile (rotating sweeper), Sinkholes (pits: fall = KO, loot re-drops), Fortress (inner keep with gates), Pinball (kicking bumpers)
+- [x] Hex: cursed loot worth -3 (plant it in a rival vault, throw it out of yours)
+- [x] Jackpot: a second Core drops mid-match
+- [x] 4-crew brawls in some matches (all four lineages at once)
+- [x] Trainer: variable crew count, new stats (hex planted / purged, pit KOs, jackpot, per-map banked), resumed from gen 13,785 (backup: ~/runs/heist/state-pre-remix.bin on the VM)
+- [x] Web: sweeper, pits, bumpers, Hex, map title card, jackpot banner; 4-crew watch; map picker (N)
+- [x] Discoveries for the new behaviours; REMIX marker on the timeline; best/worst map on the crew cards
+- [x] Native = WASM on every map, 3 and 4 crews (make determinism)
+- [x] Sinkholes: the pit on the road home swallowed a car at kickoff in 4-crew matches: fixed by the clear lanes (no pit on a road home any more)
+
+## Next: cars (mechanics first, so the crews adapt to everything in one go)
+- [x] Car mechanics touch-up (heist only: grip 32, powerslide on brake+steer at speed, loot friction, a front-bumper shot): native = WASM, live on the VM from gen 13,940
+- [x] Car bodies: wasteland look with skins. Original post-apocalyptic rigs (no copies of film cars): a mix of welded-scrap wasteland, a clean, artsy finish, and the chunky look of flash car games. Four basic rigs (rat rod, buggy, pickup, armoured wagon); crews are mixed gangs; seat numbers sprayed on; the roof light rides on each rig's antenna
+- [x] Minimal colour: the crew paint is the only hue on a car (cargo, ram, lamps, rust in neutrals); stripes are reserved for signals later
+- [ ] Later: special vehicles (bigger one-offs) as extra skins
+- [ ] Maybe: a dusty wasteland floor and walls to match the cars (the arena is still neon sci-fi)
+- [x] Vaults ("the storage of each team is a bit weird"): now keyholes: the same funnel and throat, opening into a round room (no box corners, no pockets behind the lips); native = WASM; live on the VM from gen 14,085
+
+## Maps
+- [x] Less symmetry ("the maps are still a bit too symmetrical"): uneven vault spacing; props scattered per seed (classic cover + scrap walls, pits, bumpers, uneven keep gates, an off-centre turnstile); a clear lane in front of every vault mouth. Live on the VM from gen 14,210
+
+## Vaults, round 2
+- [ ] "the bases are tiny so they get filled, and then dead cars respawn inside the base forced to push out their own collectibles": respawn outside the vault (in the arena, in front of the mouth), and give the room more space for loot
+
+## Repo + hype clip
+- [x] .gitignore (runs, data, target, .venv, pycache)
+- [ ] First commits (waiting on a yes)
+- [x] Very short README with the clip (media/bump.gif inline, media/bump.mp4)
+- [x] Clip v1 (gen 14,415): `heist scan` over 4,000 matches on the VM; seed 383 (sinkholes, 4 crews) for the opening, seed 2524 (fortress) for the buzzer robbery. Filmed with tools/clip/film.mjs (virtual clock, scripted camera, slow-mo, captions); plans, brains, scan and the 1080p60 master in runs/clip/. ffmpeg: concat A+B+C, 0.5 s crossfade into end.png, mp4 crf 17, then 1280x720@30 for the repo and a 640px 12 fps 128-colour GIF
+- [ ] Ask before pushing / creating a GitHub repo (existing Car-Bumping-RL or a new one)
+- [ ] Maybe: ship the champion brains in web/ so a fresh clone (or GitHub Pages) shows evolved crews, not scripted bots
+- [ ] Maybe: a new clip every so often as the crews learn new tricks (audio: none yet)
+
+## Housekeeping
+- [ ] Stop/delete the training VM when the run is done (it bills by the hour)

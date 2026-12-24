@@ -1,6 +1,10 @@
-*__pycache__*
-.idea*
-venv/*
+sim/target/
+node_modules/
 .DS_Store
-.env
-.vscode/
+runs/
+.venv/
+data/
+__pycache__/
+*.pyc
+tools/*.local.env
+tools/bin/

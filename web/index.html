@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BUMP — evolving bumper cars</title>
+  <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="theme-color" content="#070a12">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <div class="logo">BUMP<span class="dot">.</span></div>
+      <div class="tag">bumper cars that evolve · season 3.5: heist remix</div>
+
+      <div class="buttons">
+        <button id="btn-heist" class="primary">Play <kbd>Enter</kbd></button>
+        <button id="btn-heist-watch">Watch <kbd>2</kbd></button>
+      </div>
+      <button id="btn-map" class="map-pick"><span>Map <b id="map-name">Random</b></span><kbd>N</kbd></button>
+      <button id="btn-evo" class="evo-btn" hidden>
+        <span><b>Evolution</b> <span class="live-dot"></span> <span id="evo-gen-badge">live</span></span>
+        <kbd>3</kbd>
+      </button>
+
+      <p class="rule"><b>Push loot into your vault.</b> Only what's inside when the clock runs out counts, so guard yours and steal theirs. The violet Core is worth 5 and takes two cars. The red <b class="hex">Hex</b> is worth −3: plant it on someone. A Jackpot Core drops at half time.</p>
+
+      <div class="keys">
+        <kbd>W A S D</kbd><span>drive</span>
+        <kbd>Space</kbd><span>turbo</span>
+        <kbd>Q</kbd><span>blast cars and loot away (2 per match)</span>
+        <kbd>E</kbd><span>roof light: your crew sees it</span>
+      </div>
+
+      <div class="older">
+        <button id="btn-older" class="older-h"><span>Older seasons</span><span class="car">▸</span></button>
+        <div id="older-body" class="older-body" hidden>
+          <p>Seasons 1–2 and NOVA: twelve cars, last one standing. Their evolution history is in Evolution › Archive.</p>
+          <div class="older-btns">
+            <button id="btn-play">Play free-for-all <kbd>F</kbd></button>
+            <button id="btn-watch">Watch</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="evo" class="evo hidden">
+    <header class="evo-top">
+      <b class="evo-title">EVO</b>
+      <span id="hx-live" class="evo-live">…</span>
+      <button id="evo-close" class="x" title="Close (Esc)">×</button>
+    </header>
+
+    <section class="sec hx" data-sec="heist">
+      <h3><span class="car">▾</span>Heist crews</h3>
+      <div class="body">
+        <div id="hx-crews" class="hx-crews"></div>
+        <canvas id="hx-chart" title="loot each lineage banks per match, over generations"></canvas>
+        <div class="hx-disc-h">DISCOVERIES <span>nothing in the fitness asks for these</span></div>
+        <ol id="hx-disc" class="hx-disc"></ol>
+        <div class="nova-acts">
+          <button id="hx-watch" class="hxw" title="three evolved crews, one shared brain each">WATCH CREWS</button>
+          <button id="hx-play" class="alt" title="drive the first car of the picked crew; your two crewmates are evolved"><span>JOIN <span id="hx-pick">CREW</span></span></button>
+        </div>
+      </div>
+    </section>
+
+    <div class="arch">
+      <button id="arch-h" class="arch-h"><span class="car">▸</span>Archive<span>older seasons · NOVA</span></button>
+      <div id="arch-body" class="arch-body" hidden>
+        <div class="arch-top"><span id="evo-live" class="evo-live">…</span><div id="evo-seasons" class="seg"></div></div>
+    <section class="sec nova" data-sec="nova">
+      <h3><span class="car">▾</span>Nova<span id="nova-gen" class="nova-gen"></span></h3>
+      <div class="body">
+        <div id="nova-stats" class="nova-stats"></div>
+        <canvas id="nova-chart" title="share of the wins when NOVA and a held-out gen-21k champion meet (50% = even)"></canvas>
+        <div class="nova-acts">
+          <button id="nova-watch" class="nv" title="4 NOVA cars vs 8 gen-21k champions">WATCH NOVA</button>
+          <button id="nova-play" class="alt" title="you vs 5 NOVA cars and 4 champions">PLAY</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" data-sec="tribes">
+      <h3><span class="car">▾</span>Tribes<span class="cols"><span title="mean fitness">FIT</span><span title="cross-tribe matches won">WAR</span><span title="champion alone vs 9 scripted bots: win rate (10% = chance)">BOT</span></span></h3>
+      <div class="body"><div id="evo-tribes" class="tribes"></div></div>
+    </section>
+
+    <section class="sec" data-sec="trend">
+      <h3><span class="car">▾</span>Trend
+        <span class="stepper"><button id="m-prev" class="ic" title="previous stat">‹</button><button id="m-name" class="mname" title="all stats"></button><button id="m-next" class="ic" title="next stat">›</button></span>
+      </h3>
+      <div class="body">
+        <div id="evo-metrics" class="mgrid hidden"></div>
+        <canvas id="evo-chart"></canvas>
+      </div>
+    </section>
+
+    <section class="sec" data-sec="replays">
+      <h3><span class="car">▾</span>Replays<button id="evo-random" class="tag push" title="a random match from this generation">RANDOM</button></h3>
+      <div class="body">
+        <div class="genrow">
+          <span class="glabel">GEN</span>
+          <button id="gen-prev" class="ic">‹</button>
+          <input id="gen-num" type="number" min="0" value="0">
+          <button id="gen-next" class="ic">›</button>
+          <input id="gen-slider" type="range" min="0" max="0" value="0">
+          <button id="gen-latest" class="tag" title="jump to the latest generation">LIVE</button>
+        </div>
+        <div id="evo-hl" class="hl"></div>
+      </div>
+    </section>
+
+    <div class="acts">
+      <button id="evo-play" class="go" title="play against this generation's champions">PLAY CHAMPS</button>
+      <button id="evo-watch" class="alt" title="watch this generation's champions">WATCH</button>
+    </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="loading">loading</div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
