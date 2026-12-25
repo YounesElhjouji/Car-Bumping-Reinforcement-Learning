@@ -35,6 +35,24 @@ Running list. Requests land here as they come up and get ticked off when they sh
   - If the kickoff pop still bothers: each life starts with the blast still charging. Holding off for now; the stall is doing its job, just slowly
 - [ ] Offered, awaiting a yes: blasts stun enemies (~1 s, less at the edge of the 6.5 m radius); crewmates still shoved but not stunned; blaster keeps the 0.7 s stall. Today a blast only shoves + 0.25–0.6 s spin-out (`world.rs` blast()), hits crewmates too, and only the blaster is stunned
 
+## 10x cooler (review at gen ~37,600; proposed, waiting for a pick)
+- [x] FIXED (buttons and keys now load the evolved crews; scripted only as a fallback): the menu's Play and Watch start the scripted crews, not the evolved ones (main.js btn-heist / btn-heist-watch pass no brains; only the Evolution panel does). 40 matches each: evolved 15.5 score changes and 1.8 lead changes per match, scripted 3.6 and 0.3
+- [ ] Fitness pays mostly for pushing: push shaping ~61 of ~117 points, loot 48, winning 6. Fade the push credit out, pay for winning
+- [ ] Plateau: in 4-way matches against their own past (latest / 30k / 22k / 15k), Vipers win 21/24/20/14%, Jackals 21/24/14/24%, Ghosts 28/24/24/10%, Mantis 38/13/14/8%
+- [ ] CHOSEN: evolving bodies. Must be a modular system tied to physical shape, that looks cool and works differently: not just sliders, also switching functions and part angles (e.g. a bumper others get stuck on). The design space matters most: think it through first
+- [ ] Idea: a director that simulates the match first (0.23 s in the browser), then films it knowing what is coming; skips dull seeds
+- [x] Dropped: nemesis crews (the user never plays; no more UI around playing)
+- [ ] LIKED: extinction and offspring, with a family tree
+- [x] Dropped: Lights Out map (a bumper car always looks behind and to the sides)
+- [x] "You're missing something more": PROPOSED, waiting for a yes: crews steal body parts from each other (a stolen arm keeps a band in its inventor's colour, so extinct crews live on in others)
+- [ ] Body design, tested on branch `bodies` (sim/src/body.rs, bin/lab.rs, lab/): every part is a bar on a joint with two angles, a surface and a trigger; the only cost is weight. Native = WASM on 12/12 fingerprints. Core dragged home alone: 11.2 / 9.6 / 7.4 m with moving joints, 0 / 0 / 0 welded
+- [ ] Open problem: no rock-paper-scissors one-on-one (1 of 211 trios over a gem, 0 of 214 over the Core; light cars near the top, plain car 3rd of 16 over the Core). Next test: crews of mixed bodies vs crews of clones
+- [ ] Bodies cost ~100 ms of extra physics per 60 s match on the laptop (24 -> 128 ms for 9 cars): expect slower training
+- [ ] Free gain, not deployed: averaging the last 5,000 generations of weights gave +3.5 +/- 1.2 points of win rate on frozen brains
+- [ ] Build order: clean signal, pay for winning, arms in the real game, any-body brain, evolving bodies + theft, new brains (Slim, Octopus, Rewirers), extinction with 6 crews
+- [x] (reports/Evolving bodies and brains for BUMP.md) Second research round: neurons, brains, learning algorithms; maybe different kinds per crew
+- [ ] Idea, next season: Convoy (the vaults are trucks that drive)
+
 ## Repo + hype clip
 - [x] .gitignore (runs, data, target, .venv, pycache)
 - [x] First commit, pushed to Car-Bumping-Reinforcement-Learning (public) as the new master; the old PPO code is on `legacy` + tag `pre-bump`

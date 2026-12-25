@@ -462,8 +462,8 @@ function handleKeys() {
   }
   if (g.mode === 'attract' && !evo.isOpen()) {
     if (input.hit('KeyN')) return nextMap();
-    if (input.hit('Enter', 'NumpadEnter', 'Digit1', 'Space', 'KeyH')) return start('play', { heist: true });
-    if (input.hit('Digit2', 'KeyV', 'KeyJ')) return start('watch', { heist: true });
+    if (input.hit('Enter', 'NumpadEnter', 'Digit1', 'Space', 'KeyH')) return heist('play');
+    if (input.hit('Digit2', 'KeyV', 'KeyJ')) return heist('watch');
     if (input.hit('Digit3', 'KeyE')) return openEvo();
     if (input.hit('KeyF')) return start('play');
     return;
@@ -595,10 +595,12 @@ document.getElementById('btn-older').addEventListener('click', (e) => {
   e.currentTarget.blur();
 });
 btn('btn-evo', () => openEvo());
-btn('btn-heist', () => start('play', { heist: true }));
+// The evolved crews drive whenever any are available; scripted crooks are only the fallback.
+const heist = (kind) => (evo.hx?.lineages?.length ? evo.heist(kind) : start(kind, { heist: true }));
+btn('btn-heist', () => heist('play'));
 btn('btn-map', () => nextMap());
 showMap();
-btn('btn-heist-watch', () => start('watch', { heist: true }));
+btn('btn-heist-watch', () => heist('watch'));
 
 start('attract');
 
