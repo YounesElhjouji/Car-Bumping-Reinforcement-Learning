@@ -30,6 +30,10 @@ Running list. Requests land here as they come up and get ticked off when they sh
 ## Blasts
 - [x] "everyone blasts at the very start and never again": the crews had the blast button held down (74% blasted in the first second; every later blast came straight after a respawn). Now a blast recharges 15 s after use and stalls the blaster 0.7 s (HEIST only). Live from gen 20,315
 - [ ] Watch: do they learn to hold it (kickoff blasts should fade; Jackals already blast ~1/match vs ~13 for the rest)?
+  - Gen 24,337 (200 matches): Jackals ~1.5/match, never at kickoff, ~26 s apart. Mantis 12.8 → 6.8, still blast at kickoff but then wait (~23 s). Vipers and Ghosts unchanged: all three cars blast at kickoff and refire within 0.5 s of every recharge (77–85%), so the 0.7 s stall is too cheap to matter to them
+  - Gen 33,845 (200 matches): Vipers learned it after all (13.5 → 2.2/match, kickoff 0.02 cars, ~24 s apart; win 40% → 47%). Ghosts still blast at kickoff and refire on recharge (62%, down from 77%); Mantis 5.4/match, still blast at kickoff
+  - If the kickoff pop still bothers: each life starts with the blast still charging. Holding off for now; the stall is doing its job, just slowly
+- [ ] Offered, awaiting a yes: blasts stun enemies (~1 s, less at the edge of the 6.5 m radius); crewmates still shoved but not stunned; blaster keeps the 0.7 s stall. Today a blast only shoves + 0.25–0.6 s spin-out (`world.rs` blast()), hits crewmates too, and only the blaster is stunned
 
 ## Repo + hype clip
 - [x] .gitignore (runs, data, target, .venv, pycache)
