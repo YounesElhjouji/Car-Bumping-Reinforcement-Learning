@@ -340,6 +340,8 @@ class Api:
         self.match_cache = {}
         self.lock = threading.Lock()
         self.heist_caches = {r: HeistCache(runs / r) for r in ("arms", "heist")}
+        # Read the long logs now, so that the first click does not wait for them.
+        threading.Thread(target=lambda: [c.refresh() for c in self.heist_caches.values()], daemon=True).start()
 
     def run_dir(self, name: str) -> Path:
         name = os.path.basename(name or "main")
