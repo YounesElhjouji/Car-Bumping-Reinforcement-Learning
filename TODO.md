@@ -49,7 +49,7 @@ Running list. Requests land here as they come up and get ticked off when they sh
 - [ ] Open problem: no rock-paper-scissors one-on-one (1 of 211 trios over a gem, 0 of 214 over the Core; light cars near the top, plain car 3rd of 16 over the Core). Next test: crews of mixed bodies vs crews of clones
 - [x] Bodies in the real game (sim/src/rig.rs): one solver for hulls, arms, loot and walls. Matches without bodies stay bit-identical; 44 native = browser checks (tools/determinism.sh). Pile-ups no longer chatter, so bare cars score about 30% fewer knockouts than under the old rules
 - [x] New trainer live on the VM (Dec 25, from gen 37,985): averaged brains, several crews tested per match, nudge 0.1 (four times as repeatable as 0.05), no push or closeness bonus (closeness worked against winning), keep-or-revert checks
-- [ ] Judge the new trainer at gen ~43,000: averaged brains should beat gen 37,950 by 3 win points. Control: the old trainer's last 5,000 generations gained +0.6 +/- 1.0
+- [x] Armless season closed at gen 38,130 (stopped on request), so the new trainer was never judged on it (needed +3 win points by gen ~43,000). It has to prove itself in the arms season: armed crews beating the armless crews they started from (board: vs_start)
 - [ ] Arms season running (VM ~/runs/arms, run-arms.sh): learns to drive any body until gen 1,500, then bodies are selected: garage of 4 sets per crew, 4 on trial, 5% of newcomers carry a stolen part
 - [ ] After selection starts: `crews judge --kitb frozen|bare|clone0..2|swap`: do joints, arms, mixed crews and own bodies earn their keep?
 - [ ] Then: new brains (Slim, Octopus, Rewirers), extinction with 6 crews
