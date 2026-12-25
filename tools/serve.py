@@ -326,7 +326,7 @@ class HeistCache:
         for (l, key), gen in self.found.items():
             t, d = meta[key]
             out.append({"gen": gen, "lineage": l, "crew": CREW_NAMES[l % len(CREW_NAMES)], "key": key, "title": t, "desc": d})
-        if self.remix is not None:
+        if self.remix:  # a run that began under those rules has no such moment
             out.append({"gen": self.remix, "lineage": -1, "crew": "", "key": "remix", "title": "The remix",
                         "desc": "new maps (turnstile, sinkholes, fortress, pinball), the -3 Hex, a half-time Jackpot, four-crew brawls"})
         out.sort(key=lambda x: (x["gen"], x["lineage"]))
@@ -339,7 +339,7 @@ class Api:
         self.caches = {}
         self.match_cache = {}
         self.lock = threading.Lock()
-        self.heist_cache = HeistCache(runs / "heist")
+        self.heist_caches = {r: HeistCache(runs / r) for r in ("arms", "heist")}
 
     def run_dir(self, name: str) -> Path:
         name = os.path.basename(name or "main")
@@ -397,8 +397,13 @@ class Api:
         return {"gen": gen, "latest": latest, "snapshots": [int(p.stem[1:]) for p in snaps], "w": base64.b64encode(path.read_bytes()).decode(), "boards": boards}
 
     def heist(self, q: dict):
-        d = self.runs / "heist"
-        hc = self.heist_cache
+        # The arms season once it has something to show, unless asked for the armless one.
+        ready = [r for r in ("arms", "heist") if (self.runs / r / "theta" / "L0" / "latest.f32").exists()]
+        run = q.get("run", [ready[0] if ready else "heist"])[0]
+        if run not in self.heist_caches:
+            raise FileNotFoundError(f"no crews run named {run!r}")
+        d = self.runs / run
+        hc = self.heist_caches[run]
         hc.refresh()
         latest = hc.rows[-1][0] if hc.rows else 0
         lineages = []
@@ -414,12 +419,25 @@ class Api:
             else:
                 path, gen = snaps[0], 0
             lineages.append({"id": l, "crew": CREW_NAMES[l % len(CREW_NAMES)], "gen": gen, "w": base64.b64encode(path.read_bytes()).decode()})
+            if path.with_suffix(".kit").exists():
+                lineages[-1]["bodies"] = json.loads(path.with_suffix(".kit").read_text())
         rec = hc.rows[-20:]
         secs = sum(r[1] for r in rec)
         mps = sum(r[2] for r in rec) / secs if secs > 0 else 0.0
         boards = [{"gen": b["gen"], "L": [{"bots": x["vs_bots"]["win"], "own": x["vs_bots"]["own"], "past": x["vs_past"]["win"], "rr": x["rr"]["win"], "rr_own": x["rr"]["own"]} for x in b["L"]]} for b in hc.boards]
         snaps = sorted({int(p.stem[1:]) for p in (d / "theta").glob("L*/g*.f32")}) if (d / "theta").exists() else []
-        return {"latest": latest, "mps": round(mps, 1), "lineages": lineages, "snapshots": snaps, "series": hc.series(int(q.get("max", ["300"])[0])),
+        # Bodies: the last sets to win a place, and every stolen part that did.
+        joins = []
+        if (d / "bodies.jsonl").exists():
+            for line in (d / "bodies.jsonl").read_text().splitlines():
+                try:
+                    j = json.loads(line)
+                except ValueError:
+                    continue  # half-synced last line
+                if j["ev"] == "join":
+                    joins.append({"gen": j["gen"], "L": j["L"], "how": j["set"]["how"], "gain": round(j["set"]["score"] - j["over_score"], 1), "kit": j["set"]["kit"]})
+        steals = [j for j in joins if j["how"] == "steal"][-6:]
+        return {"run": run, "runs": ready, "joined": len(joins), "steals": steals, "latest": latest, "mps": round(mps, 1), "lineages": lineages, "snapshots": snaps, "series": hc.series(int(q.get("max", ["300"])[0])),
                 "boards": boards, "discoveries": hc.discoveries(), "remix": hc.remix, "maps": hc.maps_now(),
                 "map_names": ["classic", "turnstile", "sinkholes", "fortress", "pinball"]}
 

@@ -47,9 +47,12 @@ Running list. Requests land here as they come up and get ticked off when they sh
 - [x] "You're missing something more": APPROVED (rare event, once bodies evolve): crews steal body parts from each other (a stolen arm keeps a band in its inventor's colour, so extinct crews live on in others)
 - [ ] Body design, tested on branch `bodies` (sim/src/body.rs, bin/lab.rs, lab/): every part is a bar on a joint with two angles, a surface and a trigger; the only cost is weight. Native = WASM on 12/12 fingerprints. Core dragged home alone: 11.2 / 9.6 / 7.4 m with moving joints, 0 / 0 / 0 welded
 - [ ] Open problem: no rock-paper-scissors one-on-one (1 of 211 trios over a gem, 0 of 214 over the Core; light cars near the top, plain car 3rd of 16 over the Core). Next test: crews of mixed bodies vs crews of clones
-- [ ] Bodies cost ~100 ms of extra physics per 60 s match on the laptop (24 -> 128 ms for 9 cars): expect slower training
-- [ ] Free gain, not deployed: averaging the last 5,000 generations of weights gave +3.5 +/- 1.2 points of win rate on frozen brains
-- [ ] Build order: clean signal, pay for winning, arms in the real game, any-body brain, evolving bodies + theft, new brains (Slim, Octopus, Rewirers), extinction with 6 crews
+- [x] Bodies in the real game (sim/src/rig.rs): one solver for hulls, arms, loot and walls. Matches without bodies stay bit-identical; 44 native = browser checks (tools/determinism.sh). Pile-ups no longer chatter, so bare cars score about 30% fewer knockouts than under the old rules
+- [x] New trainer live on the VM (Dec 25, from gen 37,985): averaged brains, several crews tested per match, nudge 0.1 (four times as repeatable as 0.05), no push or closeness bonus (closeness worked against winning), keep-or-revert checks
+- [ ] Judge the new trainer at gen ~43,000: averaged brains should beat gen 37,950 by 3 win points. Control: the old trainer's last 5,000 generations gained +0.6 +/- 1.0
+- [ ] Arms season running (VM ~/runs/arms, run-arms.sh): learns to drive any body until gen 1,500, then bodies are selected: garage of 4 sets per crew, 4 on trial, 5% of newcomers carry a stolen part
+- [ ] After selection starts: `crews judge --kitb frozen|bare|clone0..2|swap`: do joints, arms, mixed crews and own bodies earn their keep?
+- [ ] Then: new brains (Slim, Octopus, Rewirers), extinction with 6 crews
 - [x] (reports/Evolving bodies and brains for BUMP.md) Second research round: neurons, brains, learning algorithms; maybe different kinds per crew
 - [ ] Idea, next season: Convoy (the vaults are trucks that drive)
 

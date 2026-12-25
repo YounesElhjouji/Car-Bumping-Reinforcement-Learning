@@ -46,6 +46,7 @@ let g = null;
 // ---------- evolution panel ----------
 
 const evo = new EvoPanel({
+  sim: () => sims[2],
   onClose: () => closeEvo(),
   onReplay: async ({ seed, cars, label, sim, rev }) => {
     await ensureSim(sim);

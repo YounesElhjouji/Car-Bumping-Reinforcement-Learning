@@ -1,6 +1,7 @@
 // Evolution panel: live run stats, trend charts, generation browser,
 // highlight replays, and "play / watch the champions".
 
+import { portrait } from './arms.js';
 import { TRIBES, NOVA_TRIBE, NOVA_COLORS, CREWS, decodeWeights } from './sim.js';
 
 // Runs on disk, by season. Season 1 (open arena, turbo only) is finished; season 2 is live.
@@ -360,7 +361,7 @@ export class EvoPanel {
       return r.json();
     };
     try {
-      this.hx = await get('/api/heist');
+      this.hx = await get(`/api/heist${this.hxRun ? `?run=${this.hxRun}` : ''}`);
     } catch {
       try {
         this.hx = this.hxFrozen ??= await get('champions/heist.json');
@@ -370,10 +371,21 @@ export class EvoPanel {
     }
     const h = this.hx;
     const $ = (id) => document.getElementById(id);
+    const armed = h.run === 'arms';
+    $('hx-runs').hidden = !(h.runs?.length > 1);
+    for (const b of $('hx-runs').children) {
+      b.classList.toggle('on', b.dataset.run === h.run);
+      b.onclick = async () => {
+        b.blur();
+        this.hxRun = b.dataset.run;
+        await this.refreshHeist();
+        this.heist('watch');
+      };
+    }
     const rate = h.mps >= 1 ? ` · ${Math.round(h.mps)}/s` : '';
     const live = h.mps > 0;
     $('hx-live').innerHTML = h.lineages.length
-      ? `<span class="dot${live ? '' : ' off'}"></span><b>HEIST G${fmtInt(h.latest)}</b>${rate}`
+      ? `<span class="dot${live ? '' : ' off'}"></span><b>${armed ? 'ARMS' : 'HEIST'} G${fmtInt(h.latest)}</b>${rate}`
       : 'HEIST · not started';
     $('hx-live').title = 'four crew lineages co-evolving on the 32-core VM, synced every 5 min';
     // Crew cards: recent banked loot per match (training matches), KOs and steals.
@@ -392,7 +404,7 @@ export class EvoPanel {
         const perMap = pm.length ? ` Per map: ${pm.map((x) => `${nm(x.m).toLowerCase()} ${x.v.toFixed(1)}`).join(', ')}.` : '';
         const tip = `${c.name}: one shared brain for all three cars. Banked ${mean(l, 'own').toFixed(2)}/match, ${mean(l, 'kos').toFixed(2)} KOs, ${mean(l, 'steals').toFixed(2)} steals, ${mean(l, 'copush').toFixed(1)} s co-pushing the Core${vsBots}.${perMap} Click to pick the crew you join.`;
         const best = pm.length > 1 ? `<span class="mp">▲ ${nm(pm[0].m)}</span><span class="mp lo">▼ ${nm(pm[pm.length - 1].m)}</span>` : '';
-        return `<div class="hx-crew${l === this.hxPick ? ' on' : ''}" data-l="${l}" style="--c:${c.color}" title="${tip}"><i>${c.name}</i><b>${mean(l, 'own').toFixed(2)}</b><span>banked</span><span>${mean(l, 'kos').toFixed(1)} KO</span>${best}</div>`;
+        return `<div class="hx-crew${l === this.hxPick ? ' on' : ''}" data-l="${l}" style="--c:${c.color}" title="${tip}"><i>${c.name}</i><b>${mean(l, 'own').toFixed(2)}</b><span>banked</span><span>${mean(l, 'kos').toFixed(1)} KO</span>${ln.bodies ? '' : best}</div>`;
       })
       .join('');
     for (const el of $('hx-crews').querySelectorAll('.hx-crew')) {
@@ -402,6 +414,21 @@ export class EvoPanel {
         this.refreshHeistPick();
       };
     }
+    const sim = this.h.sim?.();
+    const dressed = h.lineages.filter((ln) => ln.bodies);
+    $('hx-kits').hidden = !dressed.length || !sim;
+    $('hx-kits').innerHTML = dressed.map((ln) => `<canvas title="${CREWS[ln.id % CREWS.length].name}'s three bodies, arms at rest"></canvas>`).join('');
+    if (sim && this.open_) dressed.forEach((ln, i) => portrait($('hx-kits').children[i], sim, ln.bodies, CREWS[ln.id % CREWS.length].color));
+    // Stolen parts that earned their place.
+    const st = (h.steals ?? []).slice().reverse();
+    $('hx-steals').hidden = !st.length;
+    $('hx-steals').innerHTML = st
+      .map((s) => {
+        const from = new Set(s.kit.flatMap((p) => p.filter((_, i) => i % 10 === 9)).filter((x) => x >= 0 && x !== s.L));
+        const whose = [...from].map((x) => CREWS[x % CREWS.length].name).join(', ');
+        return `<div style="--c:${CREWS[s.L % CREWS.length].color}"><em>G${fmtInt(s.gen)}</em><b>${CREWS[s.L % CREWS.length].name}</b> stole a part from ${whose || 'a rival'}</div>`;
+      })
+      .join('');
     this.refreshHeistPick();
     const disc = h.discoveries.slice().reverse();
     $('hx-disc').innerHTML = disc.length

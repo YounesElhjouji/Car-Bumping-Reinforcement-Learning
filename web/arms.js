@@ -2,7 +2,7 @@
 // top, bolted on at bumper height. Scrap neutrals only; the one colour an arm can wear is a
 // thin band, on a part that another crew invented.
 
-import { ARM_STRIDE, CREWS } from './sim.js';
+import { ARM_STRIDE, CAR_STRIDE, CREWS, F } from './sim.js';
 
 const Z0 = 0.2;
 const Z1 = 0.56;
@@ -10,6 +10,40 @@ const INK = '#14110f';
 const SIDE = ['#4b5058', '#1c1b1d', '#4a443c', '#8b9097'];
 const TOP = ['#8d939c', '#38363a', '#7d756a', '#d9dde2'];
 const lerp = (a, b, t) => a + (b - a) * t;
+
+/** A crew's three cars from above, as the sim builds them: hull in crew paint, arms at rest. */
+export function portrait(cv, sim, kit, color) {
+  const world = sim.createHeist(1, 3, 3, false, 0);
+  kit.forEach((parts, i) => world.setBody(i, parts));
+  const cars = world.cars();
+  const arms = Float32Array.from(world.arms());
+  const dpr = devicePixelRatio || 1;
+  const w = cv.clientWidth || 132;
+  const h = cv.clientHeight || 44;
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  const ctx = cv.getContext('2d');
+  const k = Math.min((w / 3) / 7.4, h / 7.4);
+  const view = new Arms(() => null);
+  for (let i = 0; i < 3; i++) {
+    const [x, y, a] = [cars[i * CAR_STRIDE + F.X], cars[i * CAR_STRIDE + F.Y], cars[i * CAR_STRIDE + F.A]];
+    ctx.setTransform(k * dpr, 0, 0, k * dpr, ((i + 0.5) * w * dpr) / 3, (h * dpr) / 2);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.14;
+    ctx.beginPath();
+    ctx.roundRect(-1.75, -0.95, 3.5, 1.9, [0.55, 0.85, 0.85, 0.55]);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#10161f';
+    ctx.fillRect(0.3, -0.5, 0.4, 1);
+    ctx.rotate(-a);
+    ctx.translate(-x, -y);
+    view.push(arms);
+    for (const q of view.interp(1)) if (q.car === i) view.draw(ctx, q, null, 0);
+  }
+  world.free();
+}
 
 export class Arms {
   /** crewOfCar(i): the CREWS entry that car i drives for. */

@@ -370,6 +370,15 @@ body.ready #loading { display: none; }
 .hx-crew i { display: block; font-style: normal; font-size: 8.5px; font-weight: 900; letter-spacing: .12em; color: var(--c); }
 .hx-crew b { display: block; font-size: 15px; font-weight: 800; color: #f2f5fb; line-height: 1.15; }
 .hx-crew span { display: block; font-size: 8px; font-weight: 700; letter-spacing: .06em; color: #6c768a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-kits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-bottom: 6px; }
+.hx-kits[hidden], .hx-runs[hidden], .hx-steals[hidden] { display: none; }
+.hx-kits canvas { display: block; width: 100%; height: 54px; background: rgba(255,255,255,.035); border-radius: 3px; }
+.hx-runs { display: flex; gap: 3px; margin-bottom: 6px; }
+.hx-runs button { flex: 1; text-align: center; justify-content: center; padding: 4px 0; border: 0; border-radius: 3px; background: rgba(255,255,255,.035); color: #8f9ab0; font: inherit; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; cursor: pointer; }
+.hx-runs button.on { background: rgba(255,255,255,.12); color: #f2f5fb; }
+.hx-steals { margin: 0 0 6px; font-size: 10.5px; color: #d9dfeb; }
+.hx-steals em { display: inline-block; width: 46px; font-style: normal; color: #6c768a; }
+.hx-steals b { margin-right: 4px; color: var(--c); }
 #hx-chart { display: block; width: 100%; height: 54px; margin-bottom: 6px; }
 .hx-disc-h { font-size: 8.5px; font-weight: 900; letter-spacing: .14em; color: #8f9ab0; margin: 2px 0 4px; }
 .hx-disc-h span { font-weight: 700; letter-spacing: .04em; color: #59627a; margin-left: 4px; text-transform: none; }
