@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BUMP body lab</title>
+<meta name="claude:search" content="Design page for evolving bumper-car bodies: live physics replays of evolved cars, a workshop that builds random bodies and lets one crew steal another's part, test results, and the build plan. Dark arena stage with red and blue cars. Also called a body evolution lab or modular robot explainer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8e6e2,#191b20);--ink:light-dark(#17181b,#ecebe8);--soft:light-dark(#55565c,#a9abb3);--line:light-dark(#c4c1ba,#363a44);--panel:light-dark(#f6f5f2,#22252c);--floor:#2b303b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,52px)}h2{font-size:clamp(28px,3.6vw,38px)}h3{font-size:22px;font-weight:600}
+p{margin:.6em 0 0;max-width:66ch}small{font-size:14px;color:var(--soft)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.stage{background:var(--floor);color:#ecebe8;padding-block:clamp(18px,2.4vw,30px)}
+.stage p,.stage small{color:#c3c7d0}
+canvas{display:block;width:100%;touch-action:pan-y}
+#film{height:clamp(260px,44vw,470px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:6px;border:1.5px solid currentColor;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true],button.go{background:#ecebe8;color:#17181b;border-color:#ecebe8}
+button:focus-visible{outline:3px solid #6fb1ff;outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:clamp(20px,3vw,44px);margin-top:22px}
+dl{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px}dt{font-weight:600}dd{margin:0;color:var(--soft)}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.6em;gap:12px;align-items:center;margin-top:8px}
+.bar i{display:block;height:16px;background:var(--ink);border-radius:2px;min-width:2px}.bar.dim i{background:var(--soft);opacity:.55}.bar b{font-weight:600;font-variant-numeric:tabular-nums}
+.crew{border-top:2px solid var(--ink);padding:14px 0 0}
+.crews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:22px}
+ol{padding:0;margin:22px 0 0;list-style:none}ol li{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 32px}
+ol li span{color:var(--soft)}
+</style></head><body>
+<header class="band stage"><div class="in">
+<h1>Every car is a body made of arms</h1>
+<p id="cap"></p>
+<canvas id="film" role="img" aria-label="Replay of an evolved car body at work"></canvas>
+<div class="row" id="clips"></div>
+<p><small>Real physics, replayed. The bodies were found by search in a test yard. A simple scripted driver steers them, not the trained brains, and none of this is in the live game yet.</small></p>
+</div></header>
+
+<section class="band"><div class="in"><h2>One part does everything: a bar on a joint</h2>
+<p>A bumper, hook, jaw, spear, door brace or tail is the same part with different numbers. Each arm bolts to the hull or to the end of another arm, up to five, usually mirrored left and right. Evolution can add, cut, copy, bend or refit one.</p>
+<div class="two"><dl>
+<dt>Two angles</dt><dd>One at rest, one when switched. The same arm is a bumper folded and a hook when open.</dd>
+<dt>Joint</dt><dd>Welded, motor (strong and steady) or spring (snaps fast, resets slowly).</dd>
+<dt>Surface</dt><dd>Steel, grippy rubber, slick, or barbs that let things in but not out.</dd>
+<dt>Trigger</dt><dd>The brain decides, or the arm fires by itself when touched.</dd></dl>
+<dl><dt>The price</dt><dd>Only weight. More metal means slower driving and wider turns, so there is no points budget to tune.</dd>
+<dt>Strength</dt><dd>Joints have limited force. A heavy load can push an arm open.</dd>
+<dt>Damage</dt><dd>Tips hurt more than noses, and an arm in the way takes the blow.</dd>
+<dt>Seen by all</dt><dd>What you see is what collides. Nothing is decoration.</dd></dl></div></div></section>
+
+<section class="band stage"><div class="in"><h2>The missing piece: crews steal each other's parts</h2>
+<p>Robbery already drives the matches. Let it drive evolution too. Now and then, a crew that robs a rival can bolt one of that rival's arms onto its own car. The arm keeps a band in the colour of the crew that invented it.</p>
+<canvas id="shop" style="height:clamp(250px,36vw,400px)" role="img" aria-label="Two crews' cars, with parts moving from one to the other"></canvas>
+<div class="row"><button class="go" id="steal">Red steals an arm</button><button id="switch">Switch the arms</button><button id="fresh">New bodies</button></div>
+<p id="note" aria-live="polite">Red has stolen nothing yet.</p>
+<p><small>A drawing of the real part system, with random bodies. Theft has not been tested in training.</small></p>
+<div class="two"><div><h3>Extinction leaves something behind</h3><p>When a crew dies out, its best hook may still be riding on three other crews. You can trace who invented what just by looking.</p></div>
+<div><h3>Matches start to matter</h3><p>Today nothing that happens in one match changes the next. A stolen part does, and it gives every crew a history worth following.</p></div></div>
+</div></section>
+
+<section class="band"><div class="in"><h2>What the tests showed</h2>
+<div class="two"><div><h3>Switching opens up a new job</h3><p>Distance a car dragged the heavy Core home alone, after evolving from today's plain car. Three runs each.</p><div id="tow"></div></div>
+<div><h3>Shape matters far more than sliders</h3><p>Today's plain car against the best of 3,000 random bodies, job by job. Each pair has its own scale.</p><div id="jobs"></div></div></div>
+<div class="two"><div><h3>Different jobs want different bodies</h3><p>In one-on-one duels among 16 bodies, the long-armed grabber came first when the prize was a gem and 14th when it was the heavy Core. Light cars were near the top of both, and today's plain car came 3rd over the Core, so arms are no free win.</p></div>
+<div><h3>But there is no rock-paper-scissors yet</h3><p>Only 1 of 211 decided trios formed a circle over a gem, and none of 214 over the Core. One-on-one, the space is mostly a ladder. So variety has to come from the three cars in a crew doing different jobs, and that still needs testing.</p></div></div>
+</div></section>
+<section class="band" style="background:var(--panel)"><div class="in"><h2>Different brains, one at a time</h2>
+<p>The research compared eleven kinds of brain. New ones first learn by copying an existing crew, grow up in a protected nursery, then have to earn a place on stage.</p>
+<div class="crews">
+<div class="crew"><h3>Reference</h3><p>Today's brain: 32,500 weights with memory. Always kept, as the yardstick.</p></div>
+<div class="crew"><h3>Slim</h3><p>A third of the size and simpler. The strongest published record of the new ones, and the frame the Rewirers are built on.</p></div>
+<div class="crew"><h3>Octopus</h3><p>A small controller in every arm, so arms react by themselves. Fits these bodies, and a stolen arm could arrive with its own reflexes.</p></div>
+<div class="crew"><h3>Rewirers</h3><p>Connections change during the match, so habits shift as it goes. Published results are split, so it comes last and must beat Slim.</p></div>
+</div>
+<div class="two"><div><h3>Why learning went flat</h3><p>At most 3% of what the trainer reads from a pair of matches is real signal. The rest is match luck. Some learning got through until about generation 30,000, but the weights moved almost exactly as pure noise would move them.</p></div>
+<div><h3>A gain that is already there</h3><p>Playing with the average of a crew's recent brains raised the win rate by 3.5 points over the latest one (give or take 1.2, over 2,400 pairs of matches). It needs no training at all.</p></div></div>
+</div></section>
+
+<section class="band"><div class="in"><h2>Build order, each step with a way to fail</h2><ol>
+<li><b>Clean up the learning signal</b><span>Average the brains, test several crews per match, take smaller steps. Must gain 3 points in 5,000 generations, about 10 hours on the training machine.</span></li>
+<li><b>Pay for winning, not pushing</b><span>Pushing loot earns over half of all reward today. Fade it out. Loot and wins must not drop.</span></li>
+<li><b>Put arms in the real game</b><span>Then test crews of mixed bodies against crews of clones. If clones always win, change the jobs or the weights before evolving anything.</span></li>
+<li><b>Teach one brain to drive any body</b><span>Otherwise every new body looks bad only because nobody can drive it yet.</span></li>
+<li><b>Let bodies evolve, and let crews steal</b><span>New and stolen arms get a protected trial. Freeze an arm in place: if the crew wins just as often, the arm is decoration and goes.</span></li>
+<li><b>Bring in the new brains</b><span>Slim, then Octopus, then Rewirers. Each must come within 5 points of the Reference and look different.</span></li>
+<li><b>Extinction</b><span>Six crews, four on stage and two in the nursery. With only four, every crew would share one ancestor after about nine deaths.</span></li>
+</ol></div></section>
+
+<script type="module">
+import { scene, car, build, angles, randomGenome } from './draw.js';
+{
+const RED = '#ff4d5e', BLUE = '#4fa3ff', $ = (i) => document.getElementById(i), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CLIPS = [
+  ['tow0', 'Drags the Core', 'Jointed arms close behind the Core and pull it home. In the tests, no car without moving joints managed it.'],
+  ['snag2', 'Catches a rival', 'Two barbed jaws shut on a passing car and keep hold of it.'],
+  ['duel3', 'Wins the gem', 'The grabber takes the gem in its claws and drives off from a plain car. It comes out ahead of the plain car on average, not every time.'],
+  ['block2998', 'Holds a door', 'Arms spread across a vault mouth keep two rivals out for the full 12 seconds.'],
+  ['joust2', 'Spears a rival', 'Barbed prongs meet the other car before its own nose can land.'],
+];
+let films = {}, cur = 'tow0', t0 = performance.now();
+const fit = (cv) => { const d = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * d)) cv.width = Math.round(w * d); if (cv.height !== Math.round(h * d)) cv.height = Math.round(h * d); const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); return [c, w, h]; };
+const floor = (c, x0, y0, x1, y1) => { c.strokeStyle = '#ffffff0c'; c.lineWidth = 0.05; c.beginPath(); for (let x = Math.ceil(x0 / 3) * 3; x < x1; x += 3) { c.moveTo(x, y0); c.lineTo(x, y1); } for (let y = Math.ceil(y0 / 3) * 3; y < y1; y += 3) { c.moveTo(x0, y); c.lineTo(x1, y); } c.stroke(); };
+function cams(f) { // a smooth camera that keeps every car and prize in frame
+  const m = f.rbs.filter((b) => !b.wall); let s = null;
+  return f.frames.map((fr) => { const xs = m.map((_, i) => fr[i][0]), ys = m.map((_, i) => fr[i][1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), w = [(a + b) / 2, (c + d) / 2, b - a + 11, d - c + 9]; s = s ? s.map((v, i) => v + (w[i] - v) * 0.06) : w; return s; });
+}
+function drawFilm(now) {
+  const f = films[cur]; if (!f) return; f.cam ??= cams(f);
+  const n = f.frames.length, len = n / 30, t = still ? len * 0.6 : ((now - t0) / 1000) % (len + 1.2), x = Math.min(n - 1, t * 30), i = Math.floor(x), u = x - i, A = f.frames[i], B = f.frames[Math.min(n - 1, i + 1)];
+  const [c, w, h] = fit($('film')), [cx, cy, cw, ch] = f.cam[i], k = Math.min(w / cw, h / ch);
+  c.save(); c.translate(w / 2, h / 2); c.scale(k, k); c.translate(-cx, -cy); floor(c, cx - w / k / 2, cy - h / k / 2, cx + w / k / 2, cy + h / k / 2);
+  scene(c, { rbs: f.rbs, frames: [A.map((b, j) => b.map((v, q) => v + (B[j][q] - v) * u))] }, 0, [RED, BLUE], k); c.restore();
+}
+const pick = (id) => { cur = id; t0 = performance.now(); $('cap').textContent = CLIPS.find((x) => x[0] === id)[2]; for (const b of $('clips').children) b.setAttribute('aria-pressed', b.dataset.id === id); if (still) drawFilm(0); };
+$('clips').innerHTML = CLIPS.map(([id, n]) => `<button data-id="${id}">${n}</button>`).join('');
+$('clips').onclick = (e) => { const b = e.target.closest('button'); if (b) pick(b.dataset.id); };
+pick(cur);
+
+let red, blue, open = 0, goal = 0, count = 0;
+const START = [{ half: 0.8, r: 0.95, genes: [{ root: -1, at: 0.35, len: 0.9, a: 1.5, b: 0.2, joint: 'Motor', skin: 'Rubber', mirror: true }] }, { half: 0.75, r: 0.9, genes: [{ root: -1, at: 0.4, len: 1.7, a: 0.9, b: 0.1, joint: 'Motor', skin: 'Barb', mirror: true }, { root: 0, at: 0, len: 1.1, a: -0.9, b: -1.7, joint: 'Snap', skin: 'Slick', mirror: true }, { root: -1, at: 2.8, len: 1.3, a: 0.5, b: -0.4, joint: 'Weld', skin: 'Steel', mirror: true }] }];
+[red, blue] = structuredClone(START);
+function steal() {
+  const roots = blue.genes.map((g, i) => i).filter((i) => blue.genes[i].root < 0), pickd = roots[count % roots.length], kids = [pickd];
+  blue.genes.forEach((g, i) => { if (kids.includes(g.root)) kids.push(i); });
+  while (red.genes.length + kids.length > 5) { let last = red.genes.length - 1; red.genes.splice(last, 1); }
+  const base = red.genes.length, map = Object.fromEntries(kids.map((k, i) => [k, base + i]));
+  for (const k of kids) red.genes.push({ ...blue.genes[k], root: k === pickd ? -1 : map[blue.genes[k].root], band: blue.genes[k].band ?? BLUE });
+  count++; goal = 1; $('note').textContent = `Red now carries ${red.genes.filter((g) => g.band).length} blue-made part${red.genes.filter((g) => g.band).length > 1 ? 's' : ''}. Blue keeps its own: the design is copied, not lost.`; if (still) { open = goal; drawShop(); }
+}
+$('steal').onclick = steal;
+$('switch').onclick = () => { goal = goal ? 0 : 1; if (still) { open = goal; drawShop(); } };
+$('fresh').onclick = () => { red = randomGenome(); blue = randomGenome(); if (!blue.genes.some((g) => g.root < 0)) blue.genes[0].root = -1; count = 0; $('note').textContent = 'Two fresh random bodies. Red has stolen nothing yet.'; if (still) drawShop(); };
+function drawShop() {
+  open += (goal - open) * 0.12; const [c, w, h] = fit($('shop')), k = Math.min(w / 17, h / 9);
+  c.save(); c.translate(w / 2, h / 2); c.scale(k, k); floor(c, -w / k / 2, -h / k / 2, w / k / 2, h / k / 2);
+  for (const [g, x, a, col] of [[red, -4.4, 0, RED], [blue, 4.4, Math.PI, BLUE]]) { const rb = build(g); car(c, rb, x, 0, a, angles(rb, open), col); }
+  c.restore();
+}
+const bars = (el, rows, max) => { $(el).innerHTML = rows.map(([n, v, txt, dim]) => `<div class="bar${dim ? ' dim' : ''}"><span>${n}</span><i style="width:${(100 * v) / max}%"></i><b>${txt}</b></div>`).join(''); };
+bars('tow', [['Moving joints', 11.2, '11.2 m'], ['', 9.6, '9.6 m'], ['', 7.4, '7.4 m'], ['Welded joints', 0, '0 m', 1], ['', 0, '0 m', 1], ['', 0, '0 m', 1]], 12);
+const J = [['Delay a rival', 0.2, 10.5, '0.2 s', '10.5 s'], ['Hold a door', 2.5, 12, '2.5 s', '12 s, max'], ['Push a gem home', 12.8, 38, '12.8 m', '38 m, max'], ['Damage lead, head-on', 0, 74.5, '0', '+75']];
+bars('jobs', J.flatMap(([n, a, b, x, y]) => [[n + ', plain', a / b, x, 1], ['with arms', 1, y]]), 1);
+fetch('films.json').then((r) => r.json()).then((d) => { films = d; if (still) drawFilm(0); }).catch(() => { $('cap').textContent = 'The replay did not load. Reload the page to try again.'; });
+const loop = (now) => { drawFilm(now); drawShop(); if (!still) requestAnimationFrame(loop); };
+requestAnimationFrame(loop); const ro = new ResizeObserver(() => { if (still) { drawFilm(0); drawShop(); } }); ro.observe($('film'));
+}
+</script></body></html>
