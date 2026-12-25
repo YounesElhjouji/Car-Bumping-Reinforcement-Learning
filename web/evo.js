@@ -508,7 +508,7 @@ export class EvoPanel {
         const me = h.lineages.find((l) => l.id === this.hxPick) ?? h.lineages[0];
         trio = [me, ...ls.filter((l) => l !== me).slice(0, nc - 1)];
       }
-      const brains = trio.map((l) => ({ w: decodeWeights(l.w), tag: `G${l.gen}` }));
+      const brains = trio.map((l) => ({ w: decodeWeights(l.w), tag: `G${l.gen}`, bodies: l.bodies }));
       const ids = trio.map((l) => l.id);
       const label = `HEIST crews · gen ${fmtInt(h.latest)} · ${trio.map((l) => CREWS[l.id % CREWS.length].name).join(' vs ')}`;
       this.h.onHeist({ kind, brains, ids, label });

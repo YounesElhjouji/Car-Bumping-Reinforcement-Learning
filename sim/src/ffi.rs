@@ -65,9 +65,9 @@ pub extern "C" fn bump_step(p: *mut World) {
 #[unsafe(no_mangle)]
 pub extern "C" fn bump_set_input(p: *mut World, car: u32, throttle: f32, steer: f32, buttons: u32) {
     if let Some(c) = w(p).cars.get_mut(car as usize) {
-        // bit 3: roof light on (HEIST).
+        // bit 3: roof light on (HEIST); bits 4 and 5: the arm switches.
         let signal = if buttons & 8 != 0 { 1.0 } else { 0.0 };
-        c.input = Input { throttle, steer, turbo: buttons & 1 != 0, use_item: buttons & 2 != 0, blast: buttons & 4 != 0, signal, sw: [buttons & 8 != 0, buttons & 16 != 0] };
+        c.input = Input { throttle, steer, turbo: buttons & 1 != 0, use_item: buttons & 2 != 0, blast: buttons & 4 != 0, signal, sw: [buttons & 16 != 0, buttons & 32 != 0] };
     }
 }
 
@@ -452,4 +452,10 @@ pub extern "C" fn bump_arms(p: *mut World) -> *const f32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn bump_arm_count(p: *mut World) -> u32 {
     (w(p).arm_buf.len() / crate::rig::ARM_STRIDE) as u32
+}
+
+/// Weights of a crew brain that also senses and swings arms.
+#[unsafe(no_mangle)]
+pub extern "C" fn bump_heist_arm_params() -> u32 {
+    crate::hattn::N_ARMS as u32
 }

@@ -237,6 +237,7 @@ export class Renderer {
   }
 
   interp(g, alpha) {
+    g.arms?.interp(alpha);
     const { prev, curr, n } = g;
     for (let i = 0; i < n; i++) {
       const o = i * CAR_STRIDE;
@@ -702,6 +703,7 @@ export class Renderer {
     this.drawTrails(ctx, g);
     this.props.drawGround(ctx);
     if (g.heist) this.heist.drawFloor(ctx, t);
+    g.arms?.shadows(ctx);
     this.stackN = clamp(Math.ceil((CAR_HEIGHT * LIFT * this.cam.zoom * dpr) / 1.3), 16, 44);
     for (const wr of this.wrecks) this.drawSinkHole(ctx, wr);
     for (const wr of this.wrecks) if (wr.z >= 0) this.drawShadow(ctx, wr.x, wr.y, wr.a, wr.z, wr.alpha ?? 1);
@@ -715,9 +717,11 @@ export class Renderer {
     for (const wr of this.wrecks) order.push({ y: wr.y, wr });
     this.props.sortables(order);
     if (g.heist) this.heist.sortables(order);
+    if (g.arms) g.arms.sortables(order);
     order.sort((p, q) => p.y - q.y);
     for (const o of order) {
       if (o.wr) this.drawWreck(ctx, o.wr);
+      else if (o.arm) g.arms.draw(ctx, o.arm, this.V[o.arm.car], ZL);
       else if (o.ob) this.props.drawObstacle(ctx, o.ob, t);
       else if (o.pk) this.props.drawPickup(ctx, o.pk, t);
       else if (o.lt) this.heist.drawLoot(ctx, o.lt, t);

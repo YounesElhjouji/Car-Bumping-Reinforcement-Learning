@@ -10,6 +10,7 @@ import { Sfx } from './audio.js';
 import { Input } from './input.js';
 import { EvoPanel } from './evo.js';
 import { setCrewIds, crewOf } from './heist.js';
+import { Arms } from './arms.js';
 
 const STEP = 1 / 60;
 const hexRgb = (h) => {
@@ -138,6 +139,7 @@ function start(mode, opts = {}) {
       const crew = crewOf(k);
       const b = opts.brains?.[k];
       if (b && !(player && i === 0)) world.setHeist(i, b.w);
+      if (b?.bodies) world.setBody(i, b.bodies[i % per]);
       const tag = b ? b.tag ?? 'EVO' : 'BOT';
       meta.push({ name: player && i === 0 ? 'YOU' : `${crew.name} ${(i % per) + 1}`, color: crew.color, crew: k, tag: player && i === 0 ? 'YOU' : tag, hx: !!b && !(player && i === 0) });
     }
@@ -185,8 +187,10 @@ function start(mode, opts = {}) {
     arenaMin: Math.max(4.6, world.arenaR0 * 0.22),
     alive: world.alive, over: false, overT: 0, winner: -1,
     playerDead: false, place: 0,
+    arms: world.arms().length ? new Arms((i) => crewOf(Math.floor(i / per))) : null,
     heist, viewR: heist ? HEIST.ARENA_R + 12.5 : undefined,
   };
+  g.arms?.push(world.arms());
   if (g.from === 'evo' && mode !== 'play') evo.show();
   renderer.insetRight = g.from === 'evo' && mode !== 'play' ? evo.width() : 0;
   renderer.insetLeft = mode === 'attract' ? menuInset() : 0;
@@ -523,6 +527,7 @@ function tick(dt) {
     }
     g.world.step();
     g.curr.set(g.world.cars());
+    g.arms?.push(g.world.arms());
     if (g.heist) renderer.heist.step(g);
     onEvents(g.world.events());
     g.acc -= STEP;

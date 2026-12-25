@@ -43,6 +43,10 @@ export const VAULT_STRIDE = 10;
 export const HEIST = { ARENA_R: 30, FUNNEL: 1.6 };
 /** Hazards: [1 pit, x, y, r, 0, 0] / [2 turnstile, 0, 0, angle, half length, bar r] / [3 bumper, x, y, r, flash, 0]. */
 export const HAZARD_STRIDE = 6;
+/** Per beam of a car's body: car, x0, y0, x1, y1, skin, joint, thrown, inventor, radius. */
+export const ARM_STRIDE = 10;
+/** Per part of a body: root, at, length, angle A, angle B, joint, skin, switch, mirrored, inventor. */
+export const PART = 10;
 /** The remix map pool (sim/src/heist.rs MAPS), with a one-line hint for the title card. */
 export const MAPS = [
   { id: 'classic', name: 'CLASSIC', hint: 'the original vaults' },
@@ -184,13 +188,25 @@ class World {
   /** Hand a HEIST car to an evolved crew brain. */
   setHeist(i, weights) {
     const np = this.x.bump_heist_params();
-    if (weights.length !== np) throw new Error(`crew brain: ${weights.length} weights, sim expects ${np}`);
-    const ptr = this.x.bump_alloc_f32(np);
-    new Float32Array(this.x.memory.buffer, ptr, np).set(weights);
-    const ok = this.x.bump_set_heist(this.ptr, i, ptr, np);
-    this.x.bump_free_f32(ptr, np);
+    const len = weights.length; // the plain brain, or one that also senses and swings arms
+    if (len !== np && len !== this.x.bump_heist_arm_params?.()) throw new Error(`crew brain: ${len} weights, sim expects ${np}`);
+    const ptr = this.x.bump_alloc_f32(len);
+    new Float32Array(this.x.memory.buffer, ptr, len).set(weights);
+    const ok = this.x.bump_set_heist(this.ptr, i, ptr, len);
+    this.x.bump_free_f32(ptr, len);
     if (!ok) throw new Error('bump_set_heist rejected the weights');
   }
+  /** Bolt a body onto car i: PART numbers per part (none: the bare hull). Call before the first step. */
+  setBody(i, parts) {
+    const len = parts.length;
+    const ptr = this.x.bump_alloc_f32(Math.max(1, len));
+    new Float32Array(this.x.memory.buffer, ptr, len).set(parts);
+    const ok = this.x.bump_set_body(this.ptr, i, ptr, len);
+    this.x.bump_free_f32(ptr, Math.max(1, len));
+    if (!ok) throw new Error('bump_set_body rejected the body');
+  }
+  /** Every arm in the arena (ARM_STRIDE each). */
+  arms() { return this.x.bump_arms ? this.view(this.x.bump_arms(this.ptr), this.x.bump_arm_count(this.ptr) * ARM_STRIDE) : EMPTY; }
   /** Hand car i to an evolved brain. */
   setNet(i, weights) {
     const np = this.x.bump_net_params();
