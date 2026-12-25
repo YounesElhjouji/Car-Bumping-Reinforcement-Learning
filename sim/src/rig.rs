@@ -97,6 +97,15 @@ fn plan(g: &Genome) -> Plan {
     p
 }
 
+/// A body as numbers for comparing bodies: its reach at rest and with each switch, its skins, its weight.
+pub fn looks(g: &Genome) -> Vec<f32> {
+    let p = plan(g);
+    let mut v: Vec<f32> = p.rest.iter().chain(&p.one).chain(&p.two).copied().collect();
+    v.extend(p.skins.iter().map(|x| x * 0.5));
+    v.push(g.beam_metres() * 0.5);
+    v
+}
+
 impl World {
     /// Give car `i` a body. The first call turns the match into one with arms (every other
     /// car gets the bare hull).
