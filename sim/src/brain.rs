@@ -54,7 +54,7 @@ impl NetBrain {
         features(world, i, &self.mem, &mut x);
         let out = forward(&self.w, &x);
         self.mem.copy_from_slice(&out[N_ACT..N_ACT + N_MEM]);
-        self.last = Input { throttle: out[0], steer: out[1], turbo: out[2] > 0.3, use_item: out[3] > 0.3, blast: out[4] > 0.6, signal: 0.0 };
+        self.last = Input { throttle: out[0], steer: out[1], turbo: out[2] > 0.3, use_item: out[3] > 0.3, blast: out[4] > 0.6, signal: 0.0, sw: [false; 2] };
         self.last
     }
 }

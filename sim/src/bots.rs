@@ -162,7 +162,7 @@ fn finalize(w: &World, me: &Car, m: &BotMem, p: Plan) -> Input {
         throttle = 0.3;
     }
     let turbo = p.strike && err.abs() < p.tol && me.turbo_cd <= 0.0;
-    Input { throttle, steer, turbo, use_item: false, blast: false, signal: 0.0 }
+    Input { throttle, steer, turbo, use_item: false, blast: false, signal: 0.0, sw: [false; 2] }
 }
 
 /// Bend the desired heading around obstacles in the way.

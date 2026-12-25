@@ -7,14 +7,15 @@ const bytes = readFileSync(new URL('../web/sim.wasm', import.meta.url));
 const { instance } = await WebAssembly.instantiate(bytes, {});
 const x = instance.exports;
 const rev = revArg === undefined ? x.bump_arena_rev() : Number(revArg);
-if (brains === 'heist' || brains === 'heist-evolved') {
+if (brains?.startsWith('heist')) {
   // HEIST: CARS is "crews x per", e.g. 3x3. Compare with: heist hash SEED [--evolved].
   const [crews, per] = cars.split('x').map(Number);
   // Optional 6th arg: map index (heist::MAPS); -1 lets the seed pick.
   const w = x.bump_new_heist_on(Number(seed) >>> 0, crews, per, 0, Number(mapArg));
-  if (brains === 'heist-evolved') {
+  if (brains !== 'heist') {
     for (let i = 0; i < crews * per; i++) x.bump_set_heist_seeded(w, i, Number(BigInt(seed) * 1000n + BigInt(i)));
   }
+  if (brains === 'heist-bodies') for (let i = 0; i < crews * per; i++) x.bump_set_body_seeded(w, i, Number(seed) * 100 + i);
   while (!x.bump_round_over(w)) x.bump_step(w);
   console.log(`heist seed=${seed} crews=${crews}x${per} ticks=${x.bump_tick(w)} winner=${x.bump_winner(w)} hash=${(x.bump_hash(w) >>> 0).toString(16).padStart(8, '0')}`);
   process.exit(0);

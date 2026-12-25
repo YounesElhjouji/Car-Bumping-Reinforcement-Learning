@@ -68,6 +68,8 @@ pub struct Gene {
     pub skin: Skin,
     pub trig: Trig,
     pub mirror: bool,
+    /// The crew that invented it (-1: nobody yet). A stolen part keeps its inventor.
+    pub from: i8,
 }
 #[derive(Clone, Debug)]
 pub struct Genome {
@@ -148,6 +150,35 @@ fn rim(half: f32, r: f32, at: f32) -> (V2, f32) {
 }
 
 impl Genome {
+    /// As plain numbers (ten per part), for files and the browser; and back.
+    pub fn to_f32(&self) -> Vec<f32> {
+        let mut v = Vec::with_capacity(self.genes.len() * 10);
+        for x in &self.genes {
+            let trig = match x.trig { Trig::Touch => -1.0, Trig::Brain(c) => c as f32 };
+            v.extend_from_slice(&[x.root as f32, x.at, x.len, x.a, x.b, x.joint as u8 as f32, x.skin as u8 as f32, trig, x.mirror as u8 as f32, x.from as f32]);
+        }
+        v
+    }
+
+    pub fn from_f32(v: &[f32]) -> Genome {
+        let mut g = Genome::plain();
+        for (i, q) in v.chunks_exact(10).take(MAX_GENES).enumerate() {
+            g.genes.push(Gene {
+                root: (q[0] as i32).clamp(-1, i as i32 - 1) as i8,
+                at: q[1].clamp(0.0, PI),
+                len: q[2].clamp(0.2, 3.0),
+                a: q[3].clamp(-2.6, 2.6),
+                b: q[4].clamp(-2.6, 2.6),
+                joint: [Joint::Weld, Joint::Motor, Joint::Snap][(q[5] as usize).min(2)],
+                skin: [Skin::Steel, Skin::Rubber, Skin::Barb, Skin::Slick][(q[6] as usize).min(3)],
+                trig: if q[7] < 0.0 { Trig::Touch } else { Trig::Brain(q[7] as u8 & 1) },
+                mirror: q[8] > 0.5,
+                from: q[9].clamp(-1.0, 100.0) as i8,
+            });
+        }
+        g
+    }
+
     pub fn plain() -> Genome {
         Genome { half: 0.8, r: 0.95, genes: vec![] }
     }
@@ -172,6 +203,7 @@ impl Genome {
             skin: [Skin::Steel, Skin::Rubber, Skin::Barb, Skin::Slick][rng.below(4) as usize],
             trig: [Trig::Brain(0), Trig::Brain(1), Trig::Touch][rng.below(3) as usize],
             mirror: rng.f32() < 0.7,
+            from: -1,
         }
     }
 
@@ -401,7 +433,7 @@ impl Rb {
     }
 
     /// Joints: move with last tick's speed, then decide what the motor wants next.
-    fn joints(&mut self) {
+    pub(crate) fn joints(&mut self) {
         let Some(g) = self.g.take() else { return };
         for b in &mut self.beams {
             let x = &g.genes[b.gene as usize];
@@ -452,7 +484,7 @@ impl Rb {
     }
 
     /// Speed of the material point `p` (world) of beam `k` (-1: the hull).
-    fn at(&self, k: i8, p: V2) -> V2 {
+    pub(crate) fn at(&self, k: i8, p: V2) -> V2 {
         let mut v = self.vel + wcross(self.w, p - self.pos);
         let mut k = k;
         while k >= 0 {
@@ -466,7 +498,7 @@ impl Rb {
     }
 
     /// How easily that point moves along `d`.
-    fn give(&self, k: i8, p: V2, d: V2) -> f32 {
+    pub(crate) fn give(&self, k: i8, p: V2, d: V2) -> f32 {
         let c = (p - self.pos).cross(d);
         let mut m = self.im + c * c * self.ii;
         let mut k = k;
@@ -529,7 +561,7 @@ impl Rb {
         self.w += (want - self.w) * (1.0 - exp(-16.0 * light * DT));
     }
 
-    fn shapes(&self, owner: usize, out: &mut Vec<Shape>) {
+    pub(crate) fn shapes(&self, owner: usize, out: &mut Vec<Shape>) {
         let at = |p: V2| self.pos + rot(p, self.ang);
         if let Some(g) = &self.g {
             let h = V2::new(g.half, 0.0);
@@ -549,27 +581,30 @@ impl Rb {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Shape {
-    owner: usize,
-    beam: i8,
-    a: V2,
-    b: V2,
-    r: f32,
-    skin: Skin,
+pub(crate) struct Shape {
+    pub owner: usize,
+    pub beam: i8,
+    pub a: V2,
+    pub b: V2,
+    pub r: f32,
+    pub skin: Skin,
 }
 
-struct Contact {
-    s: usize,
-    t: usize,
-    n: V2,
-    p: V2,
-    pen: f32,
-    jn: f32,
-    jt: f32,
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Contact {
+    pub s: usize,
+    pub t: usize,
+    pub n: V2,
+    pub p: V2,
+    pub pen: f32,
+    pub jn: f32,
+    pub jt: f32,
     /// Friction limits along +t and -t (barbs make them differ).
-    mu: [f32; 2],
-    bounce: f32,
-    closing: f32,
+    pub mu: [f32; 2],
+    pub bounce: f32,
+    pub closing: f32,
+    /// Bare hulls: bit 0, s was hit on its front bumper; bit 1, o was.
+    pub nose: u8,
 }
 
 fn mu_of(s: Skin) -> f32 {
@@ -582,7 +617,7 @@ fn mu_of(s: Skin) -> f32 {
 }
 
 /// Friction on the far body pushed along `t` (unit) and along `-t`, for contact surfaces s (near) and o (far).
-fn friction(s: &Shape, o: &Shape, t: V2) -> [f32; 2] {
+pub(crate) fn friction(s: &Shape, o: &Shape, t: V2) -> [f32; 2] {
     let base = (mu_of(s.skin) * mu_of(o.skin)).sqrt();
     let mut mu = [base, base];
     for (q, sign) in [(s, 1.0f32), (o, -1.0)] {
@@ -595,6 +630,61 @@ fn friction(s: &Shape, o: &Shape, t: V2) -> [f32; 2] {
         }
     }
     mu
+}
+
+/// Solve every contact and joint together (sequential impulses), then ease overlaps apart.
+pub(crate) fn settle(rbs: &mut [Rb], sh: &[Shape], cs: &mut [Contact], iters: usize) {
+    for it in 0..iters {
+        for b in rbs.iter_mut() {
+            b.motors();
+        }
+        for c in cs.iter_mut() {
+            let ((a, ka), (b, kb)) = ((sh[c.s].owner, sh[c.s].beam), (sh[c.t].owner, sh[c.t].beam));
+            let (lo, hi) = rbs.split_at_mut(a.max(b));
+            let (ba, bb) = if a < b { (&mut lo[a], &mut hi[0]) } else { (&mut hi[0], &mut lo[b]) };
+            let t = c.n.perp();
+            let kn = ba.give(ka, c.p, c.n) + bb.give(kb, c.p, c.n);
+            let kt = ba.give(ka, c.p, t) + bb.give(kb, c.p, t);
+            let l = -((bb.at(kb, c.p) - ba.at(ka, c.p)).dot(c.n) - c.bounce) / kn;
+            let jn = (c.jn + l).max(0.0);
+            let j = c.n * (jn - c.jn);
+            ba.hit(ka, c.p, -j);
+            bb.hit(kb, c.p, j);
+            c.jn = jn;
+            let l = -(bb.at(kb, c.p) - ba.at(ka, c.p)).dot(t) / kt;
+            let jt = (c.jt + l).clamp(-c.mu[1] * jn, c.mu[0] * jn);
+            let j = t * (jt - c.jt);
+            ba.hit(ka, c.p, -j);
+            bb.hit(kb, c.p, j);
+            c.jt = jt;
+            if it < 3 {
+                // Ease overlaps apart (positions only, turning included).
+                let (ra, rb) = ((c.p - ba.pos).cross(c.n), (c.p - bb.pos).cross(c.n));
+                let k = ba.im + bb.im + ra * ra * ba.ii + rb * rb * bb.ii;
+                let d = (c.pen - 0.01).max(0.0) * 0.3 / k;
+                if d > 0.0 {
+                    ba.pos -= c.n * (d * ba.im);
+                    ba.ang -= ra * d * ba.ii;
+                    bb.pos += c.n * (d * bb.im);
+                    bb.ang += rb * d * bb.ii;
+                    c.pen -= d * k;
+                }
+            }
+        }
+    }
+}
+
+/// Which way two overlapping capsules push each other: normal from s to o, the point between, the overlap.
+pub(crate) fn meet(s: &Shape, o: &Shape, apart: V2) -> Option<(V2, V2, f32)> {
+    let (cp, cq) = closest_seg_seg_safe(s.a, s.b, o.a, o.b);
+    let d = cq - cp;
+    let rr = s.r + o.r;
+    if d.len2() >= rr * rr {
+        return None;
+    }
+    let dist = d.len();
+    let n = if dist > 1e-4 { d * (1.0 / dist) } else { apart.norm_or(V2::new(1.0, 0.0)) };
+    Some((n, cp + n * (s.r - (rr - dist) * 0.5), rr - dist))
 }
 
 #[derive(Clone, Debug, Default)]
@@ -635,15 +725,7 @@ impl Lab {
                 if bs.im + bo.im == 0.0 || (bs.reach + bo.reach < 1e5 && (bs.pos - bo.pos).len2() > (bs.reach + bo.reach) * (bs.reach + bo.reach)) {
                     continue;
                 }
-                let (cp, cq) = closest_seg_seg_safe(s.a, s.b, o.a, o.b);
-                let d = cq - cp;
-                let rr = s.r + o.r;
-                if d.len2() >= rr * rr {
-                    continue;
-                }
-                let dist = d.len();
-                let n = if dist > 1e-4 { d * (1.0 / dist) } else { (bo.pos - bs.pos).norm_or(V2::new(1.0, 0.0)) };
-                let p = cp + n * (s.r - (rr - dist) * 0.5);
+                let Some((n, p, pen)) = meet(s, o, bo.pos - bs.pos) else { continue };
                 let rel = bo.at(o.beam, p) - bs.at(s.beam, p);
                 let vn = rel.dot(n);
                 let soft = s.beam >= 0 || o.beam >= 0;
@@ -651,47 +733,10 @@ impl Lab {
                 if !self.touching.contains(&(s.owner, o.owner)) {
                     self.touching.push((s.owner, o.owner));
                 }
-                cs.push(Contact { s: i, t: j, n, p, pen: rr - dist, jn: 0.0, jt: 0.0, mu: friction(s, o, n.perp()), bounce, closing: -vn });
+                cs.push(Contact { nose: 0, s: i, t: j, n, p, pen, jn: 0.0, jt: 0.0, mu: friction(s, o, n.perp()), bounce, closing: -vn });
             }
         }
-        for it in 0..10 {
-            for b in &mut self.rbs {
-                b.motors();
-            }
-            for c in cs.iter_mut() {
-                let ((a, ka), (b, kb)) = ((sh[c.s].owner, sh[c.s].beam), (sh[c.t].owner, sh[c.t].beam));
-                let (lo, hi) = self.rbs.split_at_mut(a.max(b));
-                let (ba, bb) = if a < b { (&mut lo[a], &mut hi[0]) } else { (&mut hi[0], &mut lo[b]) };
-                let t = c.n.perp();
-                let kn = ba.give(ka, c.p, c.n) + bb.give(kb, c.p, c.n);
-                let kt = ba.give(ka, c.p, t) + bb.give(kb, c.p, t);
-                let l = -((bb.at(kb, c.p) - ba.at(ka, c.p)).dot(c.n) - c.bounce) / kn;
-                let jn = (c.jn + l).max(0.0);
-                let j = c.n * (jn - c.jn);
-                ba.hit(ka, c.p, -j);
-                bb.hit(kb, c.p, j);
-                c.jn = jn;
-                let l = -(bb.at(kb, c.p) - ba.at(ka, c.p)).dot(t) / kt;
-                let jt = (c.jt + l).clamp(-c.mu[1] * jn, c.mu[0] * jn);
-                let j = t * (jt - c.jt);
-                ba.hit(ka, c.p, -j);
-                bb.hit(kb, c.p, j);
-                c.jt = jt;
-                if it < 3 {
-                    // Ease overlaps apart (positions only, turning included).
-                    let (ra, rb) = ((c.p - ba.pos).cross(c.n), (c.p - bb.pos).cross(c.n));
-                    let k = ba.im + bb.im + ra * ra * ba.ii + rb * rb * bb.ii;
-                    let d = (c.pen - 0.01).max(0.0) * 0.3 / k;
-                    if d > 0.0 {
-                        ba.pos -= c.n * (d * ba.im);
-                        ba.ang -= ra * d * ba.ii;
-                        bb.pos += c.n * (d * bb.im);
-                        bb.ang += rb * d * bb.ii;
-                        c.pen -= d * k;
-                    }
-                }
-            }
-        }
+        settle(&mut self.rbs, &sh, &mut cs, 10);
         // What the contacts did to joints and hulls.
         for c in &cs {
             for (me, ot) in [(c.s, c.t), (c.t, c.s)] {

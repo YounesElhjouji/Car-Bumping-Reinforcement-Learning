@@ -9,12 +9,17 @@
 //!
 //! The roof light is an output with no built-in meaning: crewmates (and rivals)
 //! see it as one number per car. Whatever it comes to mean, evolution decided.
+//! Arms (rig.rs) came later. A brain may carry a tail of extra weights (N_ARMS in all): what its
+//! own body looks like now and with each switch thrown, what its arms are touching, how other cars
+//! are armed, and two outputs that throw the switches. A tail of zeros changes nothing, so every
+//! older brain is also an arm-aware one that ignores its arms.
 //! Same determinism rules as attn.rs (fixed summation order, libm math).
 
 use crate::attn::{dot, linear, matvec, sigmoid};
 use crate::brain::{N_RAYS, ray_feats};
 use crate::heist::{ARENA_R, TIME};
 use crate::math::*;
+use crate::rig::reach8;
 use crate::rng::Rng;
 use crate::world::{Input, SIGHT, TURBO_COST, World};
 
@@ -51,6 +56,25 @@ const O_GRU: usize = O_MIX + lin(N_MIX_IN, HID);
 const O_OUT: usize = O_GRU + 2 * 3 * HID * HID + 2 * 3 * HID;
 pub const N_PARAMS: usize = O_OUT + lin(HID, N_ACT);
 
+/// The arm tail: own body -> ego embedding, other bodies -> car embedding, memory -> switches.
+pub const X_EGO: usize = 47;
+pub const X_CAR: usize = 6;
+const T_EGO: usize = 0;
+const T_CAR: usize = T_EGO + X_EGO * D;
+const T_OUT: usize = T_CAR + X_CAR * D;
+pub const N_TAIL: usize = T_OUT + lin(HID, 2);
+pub const N_ARMS: usize = N_PARAMS + N_TAIL;
+
+/// Any brain with an arm tail: zeros, and switches that lean towards off.
+pub fn grow(mut w: Vec<f32>) -> Vec<f32> {
+    if w.len() == N_PARAMS {
+        w.resize(N_ARMS, 0.0);
+        w[N_ARMS - 2] = -0.2;
+        w[N_ARMS - 1] = -0.2;
+    }
+    w
+}
+
 /// 15 Hz, staggered across cars.
 pub const THINK_EVERY: u32 = 4;
 
@@ -70,17 +94,20 @@ pub struct Obs {
     pub kind: [u8; MAX_TOK],
     pub id: [u16; MAX_TOK],
     pub feat: [[f32; N_FEAT]; MAX_TOK],
+    /// Bodies: this car's, and each car token's. Only filled for brains with an arm tail.
+    pub body: [f32; X_EGO],
+    pub armed: [[f32; X_CAR]; MAX_CARS],
 }
 
 impl Default for Obs {
     fn default() -> Self {
-        Obs { ego: [0.0; N_EGO], n_tok: 0, kind: [0; MAX_TOK], id: [0; MAX_TOK], feat: [[0.0; N_FEAT]; MAX_TOK] }
+        Obs { ego: [0.0; N_EGO], n_tok: 0, kind: [0; MAX_TOK], id: [0; MAX_TOK], feat: [[0.0; N_FEAT]; MAX_TOK], body: [0.0; X_EGO], armed: [[0.0; X_CAR]; MAX_CARS] }
     }
 }
 
 impl HBrain {
     pub fn new(w: Vec<f32>) -> Self {
-        assert_eq!(w.len(), N_PARAMS, "heist genome has wrong length");
+        assert!(w.len() == N_PARAMS || w.len() == N_ARMS, "heist genome has wrong length");
         HBrain { w, h: [0.0; HID], last: Input::default(), focus: Vec::new() }
     }
 
@@ -90,21 +117,40 @@ impl HBrain {
         }
         let mut obs = Obs::default();
         observe(world, i, &mut obs);
-        let out = self.forward(&obs);
-        self.last = Input { throttle: tanh(out[0]), steer: tanh(out[1]), turbo: out[2] > 0.0, use_item: false, blast: out[3] > 0.0, signal: tanh(out[4]) };
+        let tail = self.w.len() == N_ARMS && world.rig.is_some();
+        if tail {
+            observe_arms(world, i, &mut obs);
+        }
+        let out = self.forward(&obs, tail);
+        let sw = if tail {
+            let mut s = [0f32; 2];
+            linear(&self.w[N_PARAMS + T_OUT..], &self.h, &mut s, false);
+            [s[0] > 0.0, s[1] > 0.0]
+        } else {
+            [false; 2]
+        };
+        self.last = Input { throttle: tanh(out[0]), steer: tanh(out[1]), turbo: out[2] > 0.0, use_item: false, blast: out[3] > 0.0, signal: tanh(out[4]), sw };
         self.last
     }
 
-    pub fn forward(&mut self, obs: &Obs) -> [f32; N_ACT] {
+    pub fn forward(&mut self, obs: &Obs, tail: bool) -> [f32; N_ACT] {
         let w = &self.w;
         let mut ego = [0f32; D];
-        linear(&w[O_EGO..O_CAR], &obs.ego, &mut ego, true);
+        linear(&w[O_EGO..O_CAR], &obs.ego, &mut ego, !tail);
+        if tail {
+            add_tanh(&w[N_PARAMS + T_EGO..N_PARAMS + T_CAR], &obs.body, &mut ego);
+        }
         let n = obs.n_tok;
         let mut emb = [[0f32; D]; MAX_TOK];
         for t in 0..n {
             let f = &obs.feat[t];
             match obs.kind[t] {
-                0 => linear(&w[O_CAR..O_LOOT], &f[..N_HCAR], &mut emb[t], true),
+                0 => {
+                    linear(&w[O_CAR..O_LOOT], &f[..N_HCAR], &mut emb[t], !tail);
+                    if tail {
+                        add_tanh(&w[N_PARAMS + T_CAR..N_PARAMS + T_OUT], &obs.armed[t], &mut emb[t]);
+                    }
+                }
                 1 => linear(&w[O_LOOT..O_VAULT], &f[..N_HLOOT], &mut emb[t], true),
                 _ => linear(&w[O_VAULT..O_Q], &f[..N_HVAULT], &mut emb[t], true),
             }
@@ -171,6 +217,80 @@ impl HBrain {
         let mut out = [0f32; N_ACT];
         linear(&w[O_OUT..], &self.h, &mut out, false);
         out
+    }
+}
+
+/// y = tanh(y + M x).
+fn add_tanh(m: &[f32], x: &[f32], y: &mut [f32]) {
+    let mut e = [0f32; D];
+    matvec(m, x, &mut e);
+    for (a, b) in y.iter_mut().zip(&e) {
+        *a = tanh(*a + b);
+    }
+}
+
+/// Own body and everyone else's, as far as an arm-aware brain sees them (after `observe`).
+fn observe_arms(w: &World, i: usize, o: &mut Obs) {
+    let r = w.rig.as_ref().unwrap();
+    let (b, p) = (&r.rbs[i], &r.plans[i]);
+    let e = &mut o.body;
+    let now = reach8(b);
+    for k in 0..8 {
+        e[k] = now[k] / 3.0;
+        e[8 + k] = p.rest[k] / 3.0;
+        e[16 + k] = p.one[k] / 3.0;
+        e[24 + k] = p.two[k] / 3.0;
+    }
+    if let Some(g) = &b.g {
+        // Each switch: have one, thrown, and how far the arms on it have really got.
+        let mut far = [(0.0f32, 0.0f32); 2];
+        for q in &b.beams {
+            let x = &g.genes[q.gene as usize];
+            if x.joint == crate::body::Joint::Weld {
+                continue;
+            }
+            match x.trig {
+                crate::body::Trig::Brain(c) => {
+                    let c = c as usize & 1;
+                    let span = x.b - x.a;
+                    far[c].0 += if span.abs() > 0.05 { ((q.theta - x.a) / span).clamp(-0.5, 1.5) } else { 0.0 };
+                    far[c].1 += 1.0;
+                }
+                crate::body::Trig::Touch => {
+                    if q.on {
+                        e[39] = 1.0;
+                    }
+                }
+            }
+        }
+        for c in 0..2 {
+            e[32 + 3 * c] = p.has[c] as u8 as f32;
+            e[33 + 3 * c] = b.drive.sw[c] as u8 as f32;
+            e[34 + 3 * c] = far[c].0 / far[c].1.max(1.0);
+        }
+    }
+    e[38] = p.reflex as u8 as f32;
+    let me = &w.cars[i];
+    e[40] = me.mass - 1.0;
+    e[41] = me.lite - 1.0;
+    e[42] = (r.on_loot[i] != 0) as u8 as f32;
+    e[43] = (r.on_car[i] != 0) as u8 as f32;
+    for k in 0..3 {
+        e[44 + k] = p.skins[k] / 5.0;
+    }
+    for t in 0..o.n_tok {
+        if o.kind[t] != 0 {
+            break;
+        }
+        let j = o.id[t] as usize;
+        let x = &mut o.armed[t];
+        let s = reach8(&r.rbs[j]);
+        x[0] = s[0].max(s[1]).max(s[7]) / 3.0;
+        x[1] = s[2] / 3.0;
+        x[2] = s[4].max(s[3]).max(s[5]) / 3.0;
+        x[3] = s[6] / 3.0;
+        x[4] = (r.on_car[j] >> i & 1) as f32;
+        x[5] = w.cars[j].mass - 1.0;
     }
 }
 

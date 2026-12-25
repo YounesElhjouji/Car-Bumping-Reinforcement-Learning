@@ -385,6 +385,7 @@ fn parse(s: &str) -> Genome {
             skin: match f(&t, "skin").as_str() { "Steel" => Skin::Steel, "Rubber" => Skin::Rubber, "Barb" => Skin::Barb, _ => Skin::Slick },
             trig: match f(&t, "trig").as_str() { "Brain(0)" => Trig::Brain(0), "Brain(1)" => Trig::Brain(1), _ => Trig::Touch },
             mirror: f(&t, "mirror") == "true",
+            from: -1,
         });
     }
     g

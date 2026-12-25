@@ -4,6 +4,7 @@
 pub mod arena;
 pub mod attn;
 pub mod body;
+pub mod rig;
 pub mod bots;
 pub mod brain;
 pub mod hattn;

@@ -80,7 +80,7 @@ impl AttnBrain {
         let mut obs = Obs::default();
         observe(world, i, &mut obs);
         let out = self.forward(&obs);
-        self.last = Input { throttle: tanh(out[0]), steer: tanh(out[1]), turbo: out[2] > 0.0, use_item: out[3] > 0.0, blast: out[4] > 0.0, signal: 0.0 };
+        self.last = Input { throttle: tanh(out[0]), steer: tanh(out[1]), turbo: out[2] > 0.0, use_item: out[3] > 0.0, blast: out[4] > 0.0, signal: 0.0, sw: [false; 2] };
         self.last
     }
 

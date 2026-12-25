@@ -158,6 +158,8 @@ pub struct Input {
     pub blast: bool,
     /// HEIST: the roof light, -1..1 (crewmates and rivals can see it).
     pub signal: f32,
+    /// The two switches that swing the arms (bodies only).
+    pub sw: [bool; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -252,6 +254,9 @@ pub struct Car {
     /// HEIST: crew index (0 in free-for-all) and the roof light as last set.
     pub crew: u8,
     pub signal: f32,
+    /// Arms (rig.rs): total mass, and how handy the car is with them (1 and 1 for a bare hull).
+    pub mass: f32,
+    pub lite: f32,
 }
 
 /// Per-car behaviour counters: fitness inputs and the raw material for "what evolved" charts.
@@ -357,6 +362,8 @@ pub struct World {
     /// HEIST mode state (None in free-for-all) and its evolved brains.
     pub heist: Option<Box<crate::heist::Heist>>,
     pub hbrains: Vec<Option<crate::hattn::HBrain>>,
+    /// Arms (None: a match without them, with the original contact rules).
+    pub rig: Option<Box<crate::rig::Rig>>,
     /// When false, skip filling the flat buffers below (headless training).
     pub render_enabled: bool,
     pub render: Vec<f32>,
@@ -368,6 +375,7 @@ pub struct World {
     pub loot_buf: Vec<f32>,
     pub vault_buf: Vec<f32>,
     pub hazard_buf: Vec<f32>,
+    pub arm_buf: Vec<f32>,
 }
 
 impl World {
@@ -414,6 +422,8 @@ impl World {
                 stats: CarStats::default(),
                 crew: 0,
                 signal: 0.0,
+                mass: 1.0,
+                lite: 1.0,
             });
         }
         let r0 = arena.r0;
@@ -440,6 +450,7 @@ impl World {
             rec: None,
             heist: None,
             hbrains: vec![None; n],
+            rig: None,
             render_enabled: true,
             render: Vec::with_capacity(n * CAR_STRIDE),
             event_buf: Vec::with_capacity(64 * EVENT_STRIDE),
@@ -450,6 +461,7 @@ impl World {
             loot_buf: Vec::new(),
             vault_buf: Vec::new(),
             hazard_buf: Vec::new(),
+            arm_buf: Vec::new(),
         };
         for g in &w.gaps {
             w.gap_buf.extend_from_slice(&[g.angle, g.half]);
@@ -1040,6 +1052,9 @@ impl World {
             }
             h.write_buffers(&mut self.loot_buf, &mut self.vault_buf, &mut self.hazard_buf);
         }
+        if let Some(r) = &self.rig {
+            r.write(&self.cars, &mut self.arm_buf);
+        }
         self.event_buf.clear();
         for e in &self.events {
             self.event_buf.extend_from_slice(&[e.kind as u8 as f32, e.a as f32, e.b as f32, e.pos.x, e.pos.y, e.normal, e.closing, e.damage]);
@@ -1084,6 +1099,12 @@ impl World {
             }
             for v in &hs.vaults {
                 fnv(&mut h, v.score as u32);
+            }
+        }
+        if let Some(r) = &self.rig {
+            for q in r.rbs.iter().flat_map(|b| &b.beams) {
+                fnv(&mut h, q.theta.to_bits());
+                fnv(&mut h, q.w.to_bits());
             }
         }
         h
@@ -1139,7 +1160,7 @@ pub(crate) fn drive(c: &mut Car, i: usize, time: f32, side_shot: bool, heist: bo
         c.energy -= TURBO_COST;
         c.turbo_cd = TURBO_GAP;
         c.turbo_time = TURBO_TIME;
-        c.vel += f * (TURBO_IMPULSE * power);
+        c.vel += f * (TURBO_IMPULSE * power / c.mass);
         c.stats.turbos += 1;
         events.push(Event { kind: EventKind::Turbo, a: i as i32, b: -1, pos: c.pos, normal: c.angle, closing: 0.0, damage: 0.0 });
     }
@@ -1191,7 +1212,7 @@ pub(crate) fn drive(c: &mut Car, i: usize, time: f32, side_shot: bool, heist: bo
     if c.turbo_time > 0.0 {
         acc += TURBO_ACCEL * power;
     }
-    c.vel += f * (acc * DT);
+    c.vel += f * (acc / c.mass * DT);
 
     let sp = c.vel.len();
     c.vel -= c.vel * ((DRAG_LIN + DRAG_QUAD * sp) * DT);
@@ -1215,10 +1236,13 @@ pub(crate) fn drive(c: &mut Car, i: usize, time: f32, side_shot: bool, heist: bo
     if slide {
         turn *= SLIDE_TURN;
     }
+    if c.lite != 1.0 {
+        turn *= (0.35 + 0.65 * c.lite).min(1.15);
+    }
     let dir = if vf < -0.5 { -1.0 } else { 1.0 };
     let target_w = steer * turn * dir;
     let k = if c.spin_out > 0.0 || stunned { 2.2 } else { 16.0 };
-    c.omega += (target_w - c.omega) * (1.0 - exp(-k * DT));
+    c.omega += (target_w - c.omega) * (1.0 - exp(-k * c.lite * DT));
 
     c.pos += c.vel * DT;
     c.angle = wrap_angle(c.angle + c.omega * DT);
@@ -1329,9 +1353,15 @@ pub(crate) fn collide(a: &mut Car, b: &mut Car, ia: usize, ib: usize, grace: boo
     true
 }
 
-fn ram(att: &mut Car, vic: &mut Car, ai: usize, vi: usize, n_av: V2, p: V2, closing: f32, grace: bool, events: &mut Vec<Event>) {
+pub(crate) fn ram(att: &mut Car, vic: &mut Car, ai: usize, vi: usize, n_av: V2, p: V2, closing: f32, grace: bool, events: &mut Vec<Event>) {
     let align = 0.35 + 0.65 * att.fwd().dot(n_av).clamp(0.0, 1.0);
-    let mut dmg = ((closing - DMG_THRESHOLD).max(0.0) * DMG_SCALE * align).min(MAX_HIT);
+    let dmg = ((closing - DMG_THRESHOLD).max(0.0) * DMG_SCALE * align).min(MAX_HIT);
+    wound(att, vic, ai, vi, n_av, p, closing, dmg, grace, events);
+}
+
+/// A blow of `dmg` from `att` lands on `vic`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn wound(att: &mut Car, vic: &mut Car, ai: usize, vi: usize, n_av: V2, p: V2, closing: f32, mut dmg: f32, grace: bool, events: &mut Vec<Event>) {
     if vic.shield > 0.0 {
         dmg *= SHIELD_FACTOR;
     }

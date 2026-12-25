@@ -67,7 +67,7 @@ pub extern "C" fn bump_set_input(p: *mut World, car: u32, throttle: f32, steer: 
     if let Some(c) = w(p).cars.get_mut(car as usize) {
         // bit 3: roof light on (HEIST).
         let signal = if buttons & 8 != 0 { 1.0 } else { 0.0 };
-        c.input = Input { throttle, steer, turbo: buttons & 1 != 0, use_item: buttons & 2 != 0, blast: buttons & 4 != 0, signal };
+        c.input = Input { throttle, steer, turbo: buttons & 1 != 0, use_item: buttons & 2 != 0, blast: buttons & 4 != 0, signal, sw: [buttons & 8 != 0, buttons & 16 != 0] };
     }
 }
 
@@ -401,7 +401,7 @@ pub extern "C" fn bump_heist_params() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn bump_set_heist(p: *mut World, car: u32, ptr: *const f32, len: u32) -> u32 {
     let w = w(p);
-    if len as usize != crate::hattn::N_PARAMS || car as usize >= w.cars.len() || w.heist.is_none() {
+    if (len as usize != crate::hattn::N_PARAMS && len as usize != crate::hattn::N_ARMS) || car as usize >= w.cars.len() || w.heist.is_none() {
         return 0;
     }
     // SAFETY: ptr/len describe a live buffer from bump_alloc_f32.
@@ -419,4 +419,37 @@ pub extern "C" fn bump_set_heist_seeded(p: *mut World, car: u32, seed: u32) -> u
     }
     w.set_heist(car as usize, crate::hattn::random_weights(seed as u64));
     1
+}
+
+/// Give car `car` a body: `len` floats, ten per part (body::Genome::from_f32). Turns arms on.
+#[unsafe(no_mangle)]
+pub extern "C" fn bump_set_body(p: *mut World, car: u32, ptr: *const f32, len: u32) -> u32 {
+    let w = w(p);
+    if car as usize >= w.cars.len() || w.heist.is_none() {
+        return 0;
+    }
+    let v = if len == 0 { &[][..] } else { unsafe { core::slice::from_raw_parts(ptr, len as usize) } };
+    w.set_body(car as usize, &crate::body::Genome::from_f32(v));
+    1
+}
+
+/// A random body from `seed` (tests).
+#[unsafe(no_mangle)]
+pub extern "C" fn bump_set_body_seeded(p: *mut World, car: u32, seed: u32) -> u32 {
+    let w = w(p);
+    if car as usize >= w.cars.len() || w.heist.is_none() {
+        return 0;
+    }
+    w.set_body(car as usize, &crate::body::Genome::random(&mut crate::rng::Rng::new(seed as u64, 0xb0d)));
+    1
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bump_arms(p: *mut World) -> *const f32 {
+    w(p).arm_buf.as_ptr()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn bump_arm_count(p: *mut World) -> u32 {
+    (w(p).arm_buf.len() / crate::rig::ARM_STRIDE) as u32
 }

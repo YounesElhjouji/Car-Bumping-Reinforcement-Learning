@@ -87,7 +87,7 @@ const KICK_LOOT: f32 = 8.0;
 /// Turnstile: a cross of two bars, this long from the hub, turning this fast (rad/s),
 /// changing direction every TURN_FLIP seconds.
 const BAR_HALF: f32 = 10.5;
-const BAR_R: f32 = 0.5;
+pub(crate) const BAR_R: f32 = 0.5;
 const BAR_W: f32 = 0.6;
 const TURN_FLIP: f32 = 20.0;
 const E_BAR: f32 = 0.5;
@@ -289,7 +289,7 @@ fn scatter(sc: &mut Rng, placed: &mut Vec<(V2, f32)>, lanes: &[(V2, V2)], r: f32
 
 impl Heist {
     /// Where car `slot` (0.. within its crew) of crew `k` comes back to life: inside its vault, facing out.
-    pub fn respawn_spot(&self, k: usize, slot: usize, cars: &[Car]) -> (V2, f32) {
+    pub fn respawn_spot(&self, k: usize, slot: usize, cars: &[Car], room: f32) -> (V2, f32) {
         // Back in the arena in front of the crew's own vault, facing the middle: never inside
         // the room (that's where the loot is). The first free spot down the road home (kept
         // clear of props) wins.
@@ -299,7 +299,7 @@ impl Heist {
         let at = |d: f32| v.u * (ARENA_R - d) + v.v * t;
         for d in [4.0f32, 6.5, 9.0, 11.5] {
             let p = at(d);
-            if cars.iter().all(|c| !c.alive || (c.pos - p).len() > 2.8) && self.loot.iter().all(|l| (l.pos - p).len() > l.r + 1.8) {
+            if cars.iter().all(|c| !c.alive || (c.pos - p).len() > room) && self.loot.iter().all(|l| (l.pos - p).len() > l.r + 1.8) {
                 return (p, wrap_angle(v.angle + PI));
             }
         }
@@ -673,7 +673,7 @@ impl World {
                 h.respawn[i] -= DT;
                 if h.respawn[i] <= 0.0 {
                     h.respawn[i] = 0.0;
-                    let (pos, angle) = h.respawn_spot(self.cars[i].crew as usize, i % h.per, &self.cars);
+                    let (pos, angle) = h.respawn_spot(self.cars[i].crew as usize, i % h.per, &self.cars, if self.rig.is_some() { 4.2 } else { 2.8 });
                     let c = &mut self.cars[i];
                     c.pos = pos;
                     c.angle = angle;
@@ -689,6 +689,9 @@ impl World {
                     c.last_hit_by = -1;
                     c.last_touch = -1;
                     c.blasts = 1;
+                    if let Some(r) = self.rig.as_mut() {
+                        r.reset(i);
+                    }
                     h.recharge[i] = 0.0;
                     self.events.push(Event { kind: EventKind::Respawn, a: i as i32, b: -1, pos, normal: angle, closing: 0.0, damage: 0.0 });
                 }
@@ -745,6 +748,9 @@ impl World {
             }
         }
 
+        if let Some(r) = self.rig.as_mut() {
+            r.flex(&mut self.cars);
+        }
         let time = self.time;
         for i in 0..n {
             if self.cars[i].alive {
@@ -785,6 +791,75 @@ impl World {
             l.touchers = 0;
         }
 
+        if let Some(r) = self.rig.as_mut() {
+            r.contacts(&mut self.cars, &mut h, &self.obstacles, self.arena_r, self.time, &mut self.events);
+        } else {
+            self.bare_contacts(&mut h);
+        }
+
+        // Bumpers kick, sinkholes pull and swallow.
+        let mut fell = [false; MAX_CREWS * MAX_PER];
+        h.hazards(&mut self.cars, &self.obstacles, &mut fell, &mut self.events);
+
+        h.recount(&mut self.events, &mut self.cars, false);
+        h.sample(&self.cars);
+
+        // Knockouts (wrecked, or down a sinkhole): out for RESPAWN seconds, then back in front of the vault.
+        for i in 0..n {
+            if !self.cars[i].alive || (self.cars[i].hp > 0.0 && !fell[i]) {
+                continue;
+            }
+            let c = &self.cars[i];
+            let rival = |j: i32| j >= 0 && (j as usize) < n && self.cars[j as usize].crew != c.crew;
+            // A fall is credited to the rival who last touched (or hit) the car, if recent.
+            let killer = if !fell[i] {
+                c.last_hit_by
+            } else if rival(c.last_touch) && self.time - c.touch_t < CREDIT_TIME {
+                c.last_touch
+            } else if rival(c.last_hit_by) && self.time - c.touch_t < CREDIT_TIME {
+                c.last_hit_by
+            } else {
+                -1
+            };
+            let c = &mut self.cars[i];
+            c.alive = false;
+            c.hp = 0.0;
+            let (pos, crew) = (c.pos, c.crew as usize);
+            h.respawn[i] = RESPAWN;
+            h.stats[crew].deaths += 1;
+            if fell[i] {
+                h.stats[crew].falls += 1;
+            }
+            if killer >= 0 && (killer as usize) < n {
+                let k = &mut self.cars[killer as usize];
+                k.kos += 1;
+                k.score += KO_BONUS;
+                h.stats[k.crew as usize].kos += 1;
+                if fell[i] {
+                    h.stats[k.crew as usize].pit_kos += 1;
+                }
+            }
+            self.events.push(Event { kind: EventKind::Ko, a: i as i32, b: killer, pos, normal: pos.angle(), closing: if fell[i] { 1.0 } else { 0.0 }, damage: 0.0 });
+        }
+
+        if self.time >= TIME {
+            self.round_over = true;
+            let best = h.vaults.iter().map(|v| v.score).max().unwrap_or(0);
+            let leaders: Vec<usize> = (0..h.crews).filter(|&k| h.vaults[k].score == best).collect();
+            h.winner = if best > 0 && leaders.len() == 1 { leaders[0] as i32 } else { -1 };
+            self.winner = h.winner;
+        }
+        self.heist = Some(h);
+        if self.render_enabled {
+            self.write_buffers();
+        }
+    }
+}
+
+impl World {
+    /// Contacts of a match without arms, pair by pair.
+    fn bare_contacts(&mut self, h: &mut Heist) {
+        let n = self.cars.len();
         // Car vs car (crewmates bounce but never damage each other).
         let reach = 2.0 * (HALF_SEG + RADIUS);
         for i in 0..n {
@@ -865,63 +940,6 @@ impl World {
                     l.vel -= nrm * ((1.0 + E_LOOT) * vn);
                 }
             }
-        }
-
-        // Bumpers kick, sinkholes pull and swallow.
-        let mut fell = [false; MAX_CREWS * MAX_PER];
-        h.hazards(&mut self.cars, &self.obstacles, &mut fell, &mut self.events);
-
-        h.recount(&mut self.events, &mut self.cars, false);
-        h.sample(&self.cars);
-
-        // Knockouts (wrecked, or down a sinkhole): out for RESPAWN seconds, then back in front of the vault.
-        for i in 0..n {
-            if !self.cars[i].alive || (self.cars[i].hp > 0.0 && !fell[i]) {
-                continue;
-            }
-            let c = &self.cars[i];
-            let rival = |j: i32| j >= 0 && (j as usize) < n && self.cars[j as usize].crew != c.crew;
-            // A fall is credited to the rival who last touched (or hit) the car, if recent.
-            let killer = if !fell[i] {
-                c.last_hit_by
-            } else if rival(c.last_touch) && self.time - c.touch_t < CREDIT_TIME {
-                c.last_touch
-            } else if rival(c.last_hit_by) && self.time - c.touch_t < CREDIT_TIME {
-                c.last_hit_by
-            } else {
-                -1
-            };
-            let c = &mut self.cars[i];
-            c.alive = false;
-            c.hp = 0.0;
-            let (pos, crew) = (c.pos, c.crew as usize);
-            h.respawn[i] = RESPAWN;
-            h.stats[crew].deaths += 1;
-            if fell[i] {
-                h.stats[crew].falls += 1;
-            }
-            if killer >= 0 && (killer as usize) < n {
-                let k = &mut self.cars[killer as usize];
-                k.kos += 1;
-                k.score += KO_BONUS;
-                h.stats[k.crew as usize].kos += 1;
-                if fell[i] {
-                    h.stats[k.crew as usize].pit_kos += 1;
-                }
-            }
-            self.events.push(Event { kind: EventKind::Ko, a: i as i32, b: killer, pos, normal: pos.angle(), closing: if fell[i] { 1.0 } else { 0.0 }, damage: 0.0 });
-        }
-
-        if self.time >= TIME {
-            self.round_over = true;
-            let best = h.vaults.iter().map(|v| v.score).max().unwrap_or(0);
-            let leaders: Vec<usize> = (0..h.crews).filter(|&k| h.vaults[k].score == best).collect();
-            h.winner = if best > 0 && leaders.len() == 1 { leaders[0] as i32 } else { -1 };
-            self.winner = h.winner;
-        }
-        self.heist = Some(h);
-        if self.render_enabled {
-            self.write_buffers();
         }
     }
 }
@@ -1569,5 +1587,5 @@ fn steer_to(w: &World, me: &Car, target: V2, throttle: f32, ram: bool, signal: f
     // Bumper cars pivot in place, and reversing flips the wheel: turn first, then go.
     let thr = if err.abs() > 1.2 { 0.0 } else if err.abs() > 0.6 { throttle * 0.4 } else { throttle };
     let turbo = ram && err.abs() < 0.2 && me.energy >= TURBO_COST;
-    Input { throttle: thr, steer, turbo, use_item: false, blast: false, signal }
+    Input { throttle: thr, steer, turbo, use_item: false, blast: false, signal, sw: [false; 2] }
 }
