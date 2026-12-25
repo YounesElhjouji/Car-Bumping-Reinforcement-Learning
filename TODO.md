@@ -44,7 +44,7 @@ Running list. Requests land here as they come up and get ticked off when they sh
 - [x] Dropped: nemesis crews (the user never plays; no more UI around playing)
 - [ ] LIKED: extinction and offspring, with a family tree
 - [x] Dropped: Lights Out map (a bumper car always looks behind and to the sides)
-- [x] "You're missing something more": PROPOSED, waiting for a yes: crews steal body parts from each other (a stolen arm keeps a band in its inventor's colour, so extinct crews live on in others)
+- [x] "You're missing something more": APPROVED (rare event, once bodies evolve): crews steal body parts from each other (a stolen arm keeps a band in its inventor's colour, so extinct crews live on in others)
 - [ ] Body design, tested on branch `bodies` (sim/src/body.rs, bin/lab.rs, lab/): every part is a bar on a joint with two angles, a surface and a trigger; the only cost is weight. Native = WASM on 12/12 fingerprints. Core dragged home alone: 11.2 / 9.6 / 7.4 m with moving joints, 0 / 0 / 0 welded
 - [ ] Open problem: no rock-paper-scissors one-on-one (1 of 211 trios over a gem, 0 of 214 over the Core; light cars near the top, plain car 3rd of 16 over the Core). Next test: crews of mixed bodies vs crews of clones
 - [ ] Bodies cost ~100 ms of extra physics per 60 s match on the laptop (24 -> 128 ms for 9 cars): expect slower training
