@@ -248,10 +248,18 @@ fn cfgs(g: &Genome, job: usize) -> Vec<Cfg> {
 /// One gem, two cars, a home behind each. +1 = all the way to a's home, -1 = to b's.
 fn duel(a: &Genome, pa: u8, b: &Genome, pb: u8, seed: usize, mut rec: Rec) -> f32 {
     let mut lab = Lab::default();
-    let y = [0.0, 1.6, -1.6, 3.0, -3.0, 0.8][seed % 6];
-    lab.rbs.push(a.build(V2::new(-9.0, y), 0.0));
-    lab.rbs.push(b.build(V2::new(9.0, -y), PI));
-    let core = seed >= 6;
+    if seed < 12 {
+        let y = [0.0, 1.6, -1.6, 3.0, -3.0, 0.8][seed % 6];
+        lab.rbs.push(a.build(V2::new(-9.0, y), 0.0));
+        lab.rbs.push(b.build(V2::new(9.0, -y), PI));
+    } else {
+        // Seeds from 1000 up: random starts, each side on its own (odd = the Core).
+        let mut rng = Rng::new(seed as u64 / 2, 31);
+        let mut u = |k: f32| (rng.f32() * 2.0 - 1.0) * k;
+        lab.rbs.push(a.build(V2::new(-9.0 + u(2.0), u(4.0)), u(0.8)));
+        lab.rbs.push(b.build(V2::new(9.0 + u(2.0), u(4.0)), PI + u(0.8)));
+    }
+    let core = if seed < 12 { seed >= 6 } else { seed % 2 == 1 };
     lab.rbs.push(if core { Rb::loot(V2::ZERO, 1.55, 4.0, 6.0) } else { Rb::loot(V2::ZERO, 0.7, 0.6, 4.5) });
     lab.rbs.push(Rb::walls(&[(V2::new(-20.0, 10.0), V2::new(20.0, 10.0), 0.4), (V2::new(-20.0, -10.0), V2::new(20.0, -10.0), 0.4)]));
     let homes = [V2::new(-17.0, 0.0), V2::new(17.0, 0.0)];
@@ -451,6 +459,62 @@ fn main() {
             let best = ix[0];
             println!("the strongest body loses to: {}", (0..n).filter(|&j| m[best][j] < -0.08).map(|j| gs[j].0.clone()).collect::<Vec<_>>().join(" "));
         }
+        Some("fair") => {
+            // Body vs body when both sides play their best mix of styles against each other. The mix is chosen on one
+            // set of random starts and scored on two others, which also says how much of the matrix is just luck.
+            let gs: Vec<(String, Genome)> = std::io::stdin().lines().map(|l| l.unwrap()).filter(|l| l.contains("half")).map(|l| { let (n, g) = l.split_once(' ').unwrap(); (n.to_string(), parse(g)) }).collect();
+            let (n, k, th) = (gs.len(), num("--seeds", 8) as usize, num("--threads", 8) as usize);
+            let odd = av.iter().any(|a| a == "--core") as usize;
+            const P: usize = 12;
+            let pairs: Vec<(usize, usize)> = (0..n).flat_map(|i| (i + 1..n).map(move |j| (i, j))).collect();
+            // Payoff to i for every style pair, on seed block b, half the games from each side.
+            let pay = |i: usize, j: usize, p: usize, q: usize, b: usize| (0..k).map(|s| { let sd = 1000 + 2 * (b * k + s) + odd; if s % 2 == 0 { duel(&gs[i].1, p as u8, &gs[j].1, q as u8, sd, None) } else { -duel(&gs[j].1, q as u8, &gs[i].1, p as u8, sd, None) } }).sum::<f32>() / k as f32;
+            let cells = par(pairs.len() * P * P * 3, th, |c| { let (i, j) = pairs[c / (P * P * 3)]; let r = c % (P * P * 3); pay(i, j, r / (P * 3), r / 3 % P, r % 3) });
+            let mut m = vec![vec![[0.0f32; 2]; n]; n];
+            let mut mixes = vec![[0.0f32; P]; n];
+            for (c, &(i, j)) in pairs.iter().enumerate() {
+                let a = |p: usize, q: usize, b: usize| cells[c * P * P * 3 + p * P * 3 + q * 3 + b];
+                // Fictitious play for the mix.
+                let (mut x, mut y, mut vx, mut vy) = ([0.0f32; P], [0.0f32; P], [0.0f32; P], [0.0f32; P]);
+                let (mut bi, mut bj) = (0, 0);
+                for _ in 0..4000 {
+                    x[bi] += 1.0; y[bj] += 1.0;
+                    for p in 0..P { vx[p] += a(p, bj, 0); vy[p] -= a(bi, p, 0); }
+                    bi = (0..P).max_by(|&u, &v| vx[u].total_cmp(&vx[v])).unwrap();
+                    bj = (0..P).max_by(|&u, &v| vy[u].total_cmp(&vy[v])).unwrap();
+                }
+                for b in 0..2 {
+                    let v: f32 = (0..P).map(|p| (0..P).map(|q| x[p] * y[q] * a(p, q, b + 1)).sum::<f32>()).sum::<f32>() / 1.6e7;
+                    m[i][j][b] = v; m[j][i][b] = -v;
+                }
+                for p in 0..P { mixes[i][p] += x[p]; mixes[j][p] += y[p]; }
+            }
+            let av2 = |i: usize, j: usize| (m[i][j][0] + m[i][j][1]) / 2.0;
+            let st = |b: Option<usize>| -> Vec<f32> { (0..n).map(|i| (0..n).map(|j| b.map_or(av2(i, j), |b| m[i][j][b])).sum::<f32>() / n as f32).collect() };
+            let (s, s0, s1) = (st(None), st(Some(0)), st(Some(1)));
+            let mut ix: Vec<usize> = (0..n).collect();
+            ix.sort_by(|&a, &b| s[b].total_cmp(&s[a]));
+            println!("{:<12}{:>6}{:>7}{:>7}   push/nose/tail/hunt", "body", "score", "half1", "half2");
+            for &i in &ix {
+                let t: f32 = mixes[i].iter().sum();
+                println!("{:<12}{:>6.2}{:>7.2}{:>7.2}   {}   {}", gs[i].0, s[i], s0[i], s1[i], (0..4).map(|q| format!("{:>3.0}%", 100.0 * mixes[i][q * 3..q * 3 + 3].iter().sum::<f32>() / t)).collect::<String>(), ix.iter().map(|&j| format!("{:>6.2}", av2(i, j))).collect::<String>());
+            }
+            // Luck cancels between the halves, so these products keep only what repeats.
+            let (mut tot, mut res) = (0.0, 0.0);
+            for i in 0..n { for j in 0..n { if i != j { tot += m[i][j][0] * m[i][j][1]; res += (m[i][j][0] - s0[i] + s0[j]) * (m[i][j][1] - s1[i] + s1[j]); } } }
+            println!("matchup share of the repeatable outcome: {:.0}%", 100.0 * res / tot);
+            let sure = |i: usize, j: usize| m[i][j][0] > 0.05 && m[i][j][1] > 0.05;
+            let (mut cyc, mut dec, mut ex) = (0, 0, vec![]);
+            for i in 0..n { for j in i + 1..n { for k in j + 1..n {
+                if [(i, j), (j, k), (i, k)].iter().all(|&(a, b)| sure(a, b) || sure(b, a)) { dec += 1; }
+                for (a, b, c) in [(i, j, k), (i, k, j)] { if sure(a, b) && sure(b, c) && sure(c, a) { cyc += 1; ex.push((av2(a, b).min(av2(b, c)).min(av2(c, a)), a, b, c)); } }
+            } } }
+            println!("cycles that hold in both halves: {cyc} of {dec} decided triples (25% = coin flips)");
+            ex.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (w, a, b, c) in ex.iter().take(6) { println!("  {} > {} > {} > back   weakest link {w:.2}", gs[*a].0, gs[*b].0, gs[*c].0); }
+            println!("the strongest body reliably loses to: {}", (0..n).filter(|&j| sure(j, ix[0])).map(|j| gs[j].0.clone()).collect::<Vec<_>>().join(" "));
+        }
+        Some("hash") => { for s in 0..12 { println!("{:08x}", selftest(s)); } }
         Some("bench") => {
             // A full match's worth of physics: 9 cars with random bodies (or plain ones), 12 pieces of loot, a ring of wall.
             for plain in [true, false] {

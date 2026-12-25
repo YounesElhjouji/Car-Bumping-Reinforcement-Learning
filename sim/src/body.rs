@@ -730,3 +730,33 @@ impl Lab {
     }
 }
 
+
+/// A bit-exact fingerprint of 20 seconds of nine random bodies brawling: native and WASM must agree.
+pub fn selftest(seed: u32) -> u32 {
+    let mut rng = Rng::new(seed as u64, 77);
+    let mut lab = Lab::default();
+    for i in 0..9 {
+        let a = i as f32 * 0.698;
+        lab.rbs.push(Genome::random(&mut rng).build(V2::from_angle(a) * 12.0, a + PI));
+    }
+    for i in 0..12 {
+        lab.rbs.push(Rb::loot(V2::from_angle(i as f32 * 0.52) * 6.0, 0.7, 0.6, 4.5));
+    }
+    let w: Vec<(V2, V2, f32)> = (0..24).map(|i| (V2::from_angle(i as f32 * 0.2618) * 18.0, V2::from_angle((i + 1) as f32 * 0.2618) * 18.0, 0.45)).collect();
+    lab.rbs.push(Rb::walls(&w));
+    let mut h = 0x811c_9dc5u32;
+    for t in 0..1200 {
+        if t % 20 == 0 {
+            for i in 0..9 {
+                lab.rbs[i].drive = Drive { throttle: rng.f32() * 2.0 - 1.0, steer: rng.f32() * 2.0 - 1.0, sw: [rng.f32() < 0.5, rng.f32() < 0.5]};
+            }
+        }
+        lab.step();
+        for b in &lab.rbs {
+            for v in [b.pos.x, b.pos.y, b.vel.x, b.vel.y, b.ang, b.w, b.reach, b.taken].into_iter().chain(b.beams.iter().map(|q| q.theta)) {
+                h = (h ^ v.to_bits()).wrapping_mul(0x0100_0193);
+            }
+        }
+    }
+    h
+}

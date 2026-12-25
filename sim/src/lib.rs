@@ -20,3 +20,9 @@ pub mod evo;
 pub mod league;
 
 pub use world::{Brain, Car, Input, World};
+
+/// Fingerprint for the native-vs-WASM check of the body physics.
+#[unsafe(no_mangle)]
+pub extern "C" fn body_selftest(seed: u32) -> u32 {
+    body::selftest(seed)
+}
