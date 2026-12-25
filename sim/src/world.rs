@@ -691,7 +691,7 @@ impl World {
         for i in 0..n {
             let c = &self.cars[i];
             if c.alive && c.input.blast && c.blasts > 0 && c.blast_cd <= 0.0 && c.stun <= 0.0 {
-                self.blast(i);
+                self.blast(i, BLAST_IMPULSE, 0.0);
             }
         }
         self.update_pucks();
@@ -898,7 +898,8 @@ impl World {
         }
     }
 
-    pub(crate) fn blast(&mut self, i: usize) {
+    /// Car `i` blasts everyone near it away: pushed by up to `impulse`, and rivals stunned for `stun` seconds.
+    pub(crate) fn blast(&mut self, i: usize, impulse: f32, stun: f32) {
         let me = self.cars[i];
         self.cars[i].blasts -= 1;
         self.cars[i].blast_cd = BLAST_GAP;
@@ -916,7 +917,10 @@ impl World {
             }
             let k = 1.0 - dist / BLAST_R;
             let dir = d.norm_or(me.fwd());
-            c.vel += dir * (BLAST_IMPULSE * (0.35 + 0.65 * k));
+            c.vel += dir * (impulse * (0.35 + 0.65 * k));
+            if stun > 0.0 && c.crew != me.crew {
+                c.stun = c.stun.max(stun);
+            }
             c.omega += if dir.cross(c.fwd()) > 0.0 { 3.0 } else { -3.0 } * k;
             c.spin_out = c.spin_out.max(0.25 + 0.35 * k);
             c.last_touch = i as i32;
@@ -1049,6 +1053,7 @@ impl World {
         if let Some(h) = &self.heist {
             for (i, &t) in h.respawn.iter().enumerate() {
                 self.render[i * CAR_STRIDE + CAR_STRIDE - 1] = t;
+                self.render[i * CAR_STRIDE + 24] = h.warm(i, &self.cars[i]);
             }
             h.write_buffers(&mut self.loot_buf, &mut self.vault_buf, &mut self.hazard_buf);
         }

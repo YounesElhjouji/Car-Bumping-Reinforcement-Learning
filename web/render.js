@@ -264,6 +264,7 @@ export class Renderer {
       s.regen = curr[o + F.REGEN] > 0;
       s.blasts = curr[o + F.BLASTS] | 0;
       s.reload = g.rev >= 2 && !g.heist ? curr[o + F.RELOAD] : 0;
+      s.warm = g.heist ? curr[o + F.RELOAD] : 0;
       s.signal = g.heist ? curr[o + F.SIGNAL] : 0;
       // Rev 2: a loaded puck is the side shot, shown as ports on the flanks.
       s.side = g.rev >= 2 && s.item === ITEM.PUCK;
@@ -1637,6 +1638,26 @@ export class Renderer {
       ctx.fillStyle = css(me ? WHITE : mix(v.rgb, WHITE, 0.3), focus ? 0.95 : 0.7);
       ctx.fillText(carName(g, i), x, y);
       ctx.letterSpacing = '0px';
+      // The blast tank: two pips beside the name, lit when loaded; the first fills as it warms up.
+      if (g.heist) {
+        const px = x + ctx.measureText(carName(g, i)).width / 2 + 9 + carName(g, i).length * 0.75;
+        for (let k = 0; k < 2; k++) {
+          const full = s.blasts > k ? 1 : k === 0 ? s.warm : 0;
+          ctx.beginPath();
+          ctx.arc(px + k * 8, y - 0.5, 2.6, 0, TAU);
+          ctx.fillStyle = 'rgba(0,0,0,0.5)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(220,228,245,0.35)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+          if (full <= 0) continue;
+          ctx.fillStyle = full >= 1 ? '#fff3cf' : 'rgba(220,228,245,0.4)';
+          ctx.beginPath();
+          ctx.moveTo(px + k * 8, y - 0.5);
+          ctx.arc(px + k * 8, y - 0.5, 2.6, -Math.PI / 2, -Math.PI / 2 + TAU * full);
+          ctx.fill();
+        }
+      }
       // Health: a slim bar under the name, shown once the car has taken damage.
       if (s.hp < 99.5 && i !== g.player) {
         const bw = 26;

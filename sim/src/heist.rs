@@ -40,8 +40,13 @@ pub const FUNNEL: f32 = 1.6;
 pub const ROOM_R: f32 = 5.5;
 pub const WALL_R: f32 = 0.45;
 pub const RESPAWN: f32 = 4.0;
-/// A spent blast comes back this long after it was used (one at a time).
-pub const BLAST_RECHARGE: f32 = 15.0;
+/// An empty tank warms up one blast in this long: at kickoff, after a respawn, after the last one is spent.
+pub const BLAST_WARMUP: f32 = 15.0;
+/// Bringing loot home loads a blast at once, up to this many in the tank.
+pub const BLAST_TANK: u32 = 2;
+/// A heist blast throws cars this hard and leaves rivals stunned for this long (crewmates are only pushed).
+pub const BLAST_PUSH: f32 = 26.0;
+pub const BLAST_STUN: f32 = 1.2;
 /// Blasting takes everything the car has: the engine cuts out for this long (so a blast at
 /// nothing costs you the race).
 pub const BLAST_STALL: f32 = 0.7;
@@ -148,6 +153,8 @@ pub struct Loot {
     pub touchers: u32,
     /// Where it was at the last sample (for crediting pushes).
     pub last: V2,
+    /// Crews this piece has already loaded a blast for (bit per crew): pushing it out and in again earns nothing.
+    pub paid: u8,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -229,7 +236,7 @@ pub struct Heist {
     pub loot: Vec<Loot>,
     /// Seconds until each knocked-out car returns (0 while alive).
     pub respawn: Vec<f32>,
-    /// Seconds until a spent blast is back (0: not recharging).
+    /// Seconds until an empty tank has warmed up a blast (it only runs while the tank is empty).
     pub recharge: Vec<f32>,
     pub next_spawn: f32,
     pub stats: Vec<CrewStats>,
@@ -256,7 +263,7 @@ fn chain(a: V2, b: V2, r: f32, out: &mut Vec<Obstacle>) {
 }
 
 fn new_loot(pos: V2, kind: (f32, f32, f32, i32)) -> Loot {
-    Loot { pos, vel: V2::ZERO, r: kind.0, mass: kind.1, fr: kind.2, value: kind.3, heavy: kind.1 > 2.0, jackpot: false, vault: -1, touch_car: -1, touch_crew: -1, touchers: 0, last: pos }
+    Loot { pos, vel: V2::ZERO, r: kind.0, mass: kind.1, fr: kind.2, value: kind.3, heavy: kind.1 > 2.0, jackpot: false, vault: -1, touch_car: -1, touch_crew: -1, touchers: 0, last: pos, paid: 0 }
 }
 
 /// Points along an arc (radius r, from angle a0 to a1), as wall capsules.
@@ -565,7 +572,7 @@ impl World {
             vaults,
             loot,
             respawn: vec![0.0; n],
-            recharge: vec![0.0; n],
+            recharge: vec![BLAST_WARMUP; n],
             next_spawn: SPAWN_EVERY,
             stats: vec![CrewStats::default(); crews],
             winner: -1,
@@ -586,7 +593,7 @@ impl World {
             c.angle = wrap_angle(vt.angle + PI);
             c.crew = k as u8;
             c.reload = 1e9; // no side shot in a heist
-            c.blasts = 1;
+            c.blasts = 0;
             if !(with_player && i == 0) {
                 c.brain = Brain::Crook;
             }
@@ -659,11 +666,11 @@ impl World {
         {
             let h = self.heist.as_mut().unwrap();
             for i in 0..n {
-                // A spent blast recharges.
-                if self.cars[i].alive && self.cars[i].blasts == 0 && h.recharge[i] > 0.0 {
+                // An empty tank warms up a blast.
+                if self.cars[i].alive && self.cars[i].blasts == 0 {
                     h.recharge[i] -= DT;
                     if h.recharge[i] <= 0.0 {
-                        h.recharge[i] = 0.0;
+                        h.recharge[i] = BLAST_WARMUP;
                         self.cars[i].blasts = 1;
                     }
                 }
@@ -688,11 +695,11 @@ impl World {
                     c.energy = TURBO_START;
                     c.last_hit_by = -1;
                     c.last_touch = -1;
-                    c.blasts = 1;
+                    c.blasts = 0;
                     if let Some(r) = self.rig.as_mut() {
                         r.reset(i);
                     }
-                    h.recharge[i] = 0.0;
+                    h.recharge[i] = BLAST_WARMUP;
                     self.events.push(Event { kind: EventKind::Respawn, a: i as i32, b: -1, pos, normal: angle, closing: 0.0, damage: 0.0 });
                 }
             }
@@ -762,9 +769,9 @@ impl World {
             let c = &self.cars[i];
             if c.alive && c.input.blast && c.blasts > 0 && c.blast_cd <= 0.0 && c.stun <= 0.0 {
                 let (pos, crew) = (c.pos, c.crew);
-                self.blast(i);
+                self.blast(i, BLAST_PUSH, BLAST_STUN);
                 self.cars[i].stun = self.cars[i].stun.max(BLAST_STALL);
-                h.recharge[i] = BLAST_RECHARGE;
+                h.recharge[i] = BLAST_WARMUP;
                 h.stats[crew as usize].blasts += 1;
                 // The blast shoves loot too (heavy loot less).
                 for l in &mut h.loot {
@@ -1103,7 +1110,12 @@ impl Heist {
                     } else if tc == now {
                         self.stats[now as usize].deposits += v;
                         if who >= 0 {
-                            cars[who as usize].score += 10.0 * l.value as f32;
+                            let c = &mut cars[who as usize];
+                            c.score += 10.0 * l.value as f32;
+                            if c.alive && l.paid >> now & 1 == 0 {
+                                l.paid |= 1 << now;
+                                c.blasts = (c.blasts + 1).min(BLAST_TANK);
+                            }
                         }
                     } else if tc >= 0 {
                         self.stats[tc as usize].gifts += v;
@@ -1116,6 +1128,11 @@ impl Heist {
                 self.vaults[now as usize].score += l.value;
             }
         }
+    }
+
+    /// How far car `i`'s empty tank has warmed up, 0..1 (0 when it holds a blast).
+    pub fn warm(&self, i: usize, c: &Car) -> f32 {
+        if c.blasts == 0 { (1.0 - self.recharge[i] / BLAST_WARMUP).clamp(0.0, 1.0) } else { 0.0 }
     }
 
     /// Per-tick behaviour counters (bookkeeping only; nothing here steers the cars).
@@ -1588,4 +1605,103 @@ fn steer_to(w: &World, me: &Car, target: V2, throttle: f32, ram: bool, signal: f
     let thr = if err.abs() > 1.2 { 0.0 } else if err.abs() > 0.6 { throttle * 0.4 } else { throttle };
     let turbo = ram && err.abs() < 0.2 && me.energy >= TURBO_COST;
     Input { throttle: thr, steer, turbo, use_item: false, blast: false, signal, sw: [false; 2] }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quiet() -> World {
+        let mut w = World::new_heist_on(3, 3, 3, false, 0);
+        w.render_enabled = false;
+        w
+    }
+
+    /// Blast at a car `d` metres away, then let everyone coast: how far it is thrown, and its stun.
+    fn throw(rival: bool, d: f32, push: f32, stun: f32) -> (f32, f32) {
+        let mut w = quiet();
+        let j = if rival { 3 } else { 1 };
+        w.cars[0].pos = V2::ZERO;
+        w.cars[0].blasts = 1;
+        w.cars[j].pos = V2::new(d, 0.0);
+        w.cars[j].angle = 1.0;
+        for (i, c) in w.cars.iter_mut().enumerate() {
+            c.vel = V2::ZERO;
+            c.alive = i == 0 || i == j;
+        }
+        w.blast(0, push, stun);
+        let hit = w.cars[j].stun;
+        let mut far = 0f32;
+        for _ in 0..150 {
+            let mut c = w.cars[j];
+            c.input = Input::default();
+            drive(&mut c, j, 1.0, false, true, &mut w.events, &mut w.pucks);
+            w.cars[j] = c;
+            far = far.max(c.pos.x - d);
+        }
+        (far, hit)
+    }
+
+    #[test]
+    fn blasts_throw_farther_and_stun_rivals_only() {
+        for d in [2.5, 4.0, 6.0] {
+            let (old, _) = throw(true, d, BLAST_IMPULSE, 0.0);
+            let (new, stun) = throw(true, d, BLAST_PUSH, BLAST_STUN);
+            println!("rival at {d} m: thrown {old:.1} m before, {new:.1} m now, stunned {stun:.1} s");
+            assert!(new > 1.4 * old && stun == BLAST_STUN);
+            let (mate, stun) = throw(false, d, BLAST_PUSH, BLAST_STUN);
+            println!("  crewmate thrown {mate:.1} m, stunned {stun:.1} s");
+            assert!(mate > 1.0 && stun == 0.0);
+        }
+    }
+
+    #[test]
+    fn the_tank_starts_empty_and_warms_up_one_blast() {
+        let mut w = quiet();
+        assert!(w.cars.iter().all(|c| c.blasts == 0));
+        // Hold everyone still and unarmed gems out of reach: only the timer can load a blast.
+        w.heist.as_mut().unwrap().loot.clear();
+        let mut first = 0.0;
+        for _ in 0..(20.0 / DT) as usize {
+            w.step();
+            w.heist.as_mut().unwrap().loot.clear();
+            if first == 0.0 && w.cars.iter().any(|c| c.blasts > 0) {
+                first = w.time;
+            }
+            assert!(w.cars.iter().all(|c| c.blasts <= 1));
+        }
+        println!("first blast at {first:.2} s");
+        assert!((first - BLAST_WARMUP).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_gem_brought_home_loads_a_blast_once() {
+        let mut w = quiet();
+        let mut h = w.heist.take().unwrap();
+        let (home, away) = (h.vaults[0].inner, V2::ZERO);
+        h.loot.truncate(0);
+        for _ in 0..3 {
+            let mut l = new_loot(away, (0.6, 0.5, 2.0, 1));
+            (l.touch_car, l.touch_crew) = (1, 0);
+            h.loot.push(l);
+        }
+        let mut ev = vec![];
+        h.recount(&mut ev, &mut w.cars, true);
+        let mut carry = |h: &mut Heist, k: usize, to: V2, cars: &mut [Car]| {
+            h.loot[k].pos = to;
+            h.recount(&mut ev, cars, false);
+            cars[1].blasts
+        };
+        assert_eq!(carry(&mut h, 0, home, &mut w.cars), 1);
+        assert_eq!(carry(&mut h, 0, away, &mut w.cars), 1);
+        assert_eq!(carry(&mut h, 0, home, &mut w.cars), 1, "the same gem must not pay twice");
+        assert_eq!(carry(&mut h, 1, home, &mut w.cars), 2);
+        assert_eq!(carry(&mut h, 2, home, &mut w.cars), 2, "two is the most a tank holds");
+        // A rival that steals it and brings it home is paid for it too.
+        (h.loot[0].touch_car, h.loot[0].touch_crew) = (4, 1);
+        let den = h.vaults[1].inner;
+        carry(&mut h, 0, den, &mut w.cars);
+        assert_eq!(w.cars[4].blasts, 1);
+        assert_eq!(w.cars[0].blasts, 0);
+    }
 }
