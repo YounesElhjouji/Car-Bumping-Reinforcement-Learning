@@ -52,7 +52,7 @@ Running list. Requests land here as they come up and get ticked off when they sh
 - [x] Armless season closed at gen 38,130 (stopped on request), so the new trainer was never judged on it (needed +3 win points by gen ~43,000). It has to prove itself in the arms season: armed crews beating the armless crews they started from (board: vs_start)
 - [x] Blast rules (asked Dec 25): cars thrown 1.6-1.8x as far, rivals stunned 1.2 s (crewmates only pushed), tank starts empty and warms up one blast in 15 s, a gem brought home loads one at once (each gem pays a crew once), two at most. Pips by the name show the tank
 - [ ] Watch how the crews use the new blasts: blasts per match, share with a rival in range, whether anyone saves two
-- [ ] Arms season running (VM ~/runs/arms, run-arms.sh): learns to drive any body until gen 1,500, then bodies are selected: garage of 4 sets per crew, 4 on trial, 5% of newcomers carry a stolen part
+- [ ] Arms season PAUSED at gen 3,950 (Dec 26, VM deleted; everything needed to resume is in runs/arms, runs/heist and runs/vm-backup): learned to drive any body until gen 1,500, then bodies are selected: garage of 4 sets per crew, 4 on trial, 5% of newcomers carry a stolen part
 - [ ] After selection starts: `crews judge --kitb frozen|bare|clone0..2|swap`: do joints, arms, mixed crews and own bodies earn their keep?
 - [ ] Then: new brains (Slim, Octopus, Rewirers), extinction with 6 crews
 - [x] (reports/Evolving bodies and brains for BUMP.md) Second research round: neurons, brains, learning algorithms; maybe different kinds per crew
@@ -68,4 +68,4 @@ Running list. Requests land here as they come up and get ticked off when they sh
 - [ ] Maybe: a new clip every so often as the crews learn new tricks (audio: none yet)
 
 ## Housekeeping
-- [ ] Stop/delete the training VM when the run is done (it bills by the hour)
+- [x] Stop/delete the training VM when the run is done (deleted Dec 26 with its disk, after a checksum-verified copy of all files)
